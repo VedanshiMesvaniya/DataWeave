@@ -20,7 +20,7 @@ from pathlib import Path
 
 import sqlglot
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 DB_PATH = REPO_ROOT / "data" / "live_data.db"
 
 

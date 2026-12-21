@@ -24,7 +24,7 @@ from src.stages.s12b_sql_retrieval import (
     _load_relationships,
 )
 
-SNAPSHOT_DIR = Path(__file__).resolve().parent / "snapshots"
+SNAPSHOT_DIR = Path(__file__).resolve().parents[1] / "snapshots"
 
 
 def _setup_sample_sqlite(db_path: Path) -> None:

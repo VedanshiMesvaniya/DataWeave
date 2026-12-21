@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 HERE = Path(__file__).parent.resolve()
-REPO = HERE.parent
+REPO = HERE.parent.parent
 SCHEMA_FILE = REPO / "evals" / "dataweave" / "dataweave_schema.json"
 OLD_GLOSSARY_FILE = REPO / "config" / "sql_glossary.json"
 OUT_FILE = REPO / "config" / "sql_column_glossary.json"

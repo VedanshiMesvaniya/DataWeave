@@ -2,10 +2,10 @@ import sqlite3
 import pandas as pd
 from pathlib import Path
 
-# Paths — this script lives in scripts/, so the repo root is one level up.
+# Paths — this script lives in scripts/sql/, so the repo root is two levels up.
 # Both the source CSV and the generated SQLite DB live under data/ (gitignored
 # runtime state). Drop the synthetic sales CSV there before running.
-repo_root = Path(__file__).resolve().parent.parent
+repo_root = Path(__file__).resolve().parent.parent.parent
 csv_path = repo_root / "data" / "nvidia_gpu_sales_synthetic_2026.csv"
 db_path = repo_root / "data" / "live_data.db"
 
