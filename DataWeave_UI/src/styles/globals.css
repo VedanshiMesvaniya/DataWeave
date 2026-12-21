@@ -3930,3 +3930,238 @@ html, body, #root {
     height: 16px;
   }
 }
+
+/* ==========================================================================
+   Ingestion Popup Card & Document Detail Modal
+   ========================================================================== */
+
+.ingest-modal {
+  width: min(520px, 100%);
+  gap: 14px;
+}
+
+.ingest-modal .ingest-card {
+  margin: 0;
+  width: 100%;
+  box-shadow: none;
+}
+
+.ingest-modal__footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ingest-modal__ok {
+  min-width: 92px;
+  justify-content: center;
+}
+
+.doc-item--clickable,
+.doc-row--clickable {
+  cursor: pointer;
+}
+
+.doc-detail-modal {
+  width: min(720px, 100%);
+  max-height: min(86vh, 780px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 22px;
+  overflow: hidden;
+}
+
+.doc-detail-modal__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.doc-detail-modal__title-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.doc-detail-modal__icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent-strong);
+  flex-shrink: 0;
+}
+
+.doc-detail-modal__title-wrap {
+  min-width: 0;
+}
+
+.doc-detail-modal__title {
+  margin: 2px 0 0;
+  font-size: 1.08rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.doc-detail-modal__close {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  padding: 4px;
+  margin: -4px -4px 0 0;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: color 0.16s ease, opacity 0.16s ease;
+}
+
+.doc-detail-modal__close:hover {
+  color: var(--text-primary);
+}
+
+.doc-detail-modal__close:focus-visible {
+  color: var(--text-primary);
+  opacity: 0.85;
+}
+
+.doc-detail-modal__meta-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.doc-detail-stat {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--panel-border);
+  background: color-mix(in srgb, var(--panel-soft) 55%, transparent);
+  min-width: 0;
+}
+
+.doc-detail-stat--wide {
+  grid-column: span 2;
+}
+
+.doc-detail-stat__label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.doc-detail-stat__value {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doc-detail-stat__value--mono {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.8rem;
+}
+
+.doc-detail-modal__chunks-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  flex: 1;
+}
+
+.doc-detail-modal__section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.doc-detail-modal__chunk-count {
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-muted);
+}
+
+.doc-detail-modal__chunks {
+  display: grid;
+  gap: 10px;
+  overflow-y: auto;
+  padding-right: 4px;
+  min-height: 120px;
+  max-height: 46vh;
+}
+
+.doc-detail-modal__state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 28px 12px;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.doc-detail-modal__state--error {
+  color: #dc2626;
+}
+
+.doc-chunk-item {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel);
+}
+
+.doc-chunk-item__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.doc-chunk-item__index {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--accent-strong);
+}
+
+.doc-chunk-item__meta {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.doc-chunk-item__content {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+@media (max-width: 640px) {
+  .doc-detail-modal__meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

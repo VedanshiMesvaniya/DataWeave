@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import TopBar from './TopBar.jsx'
 import LeftPanel from './LeftPanel.jsx'
 import RightPanel from './RightPanel.jsx'
+import IngestionModal from './IngestionModal.jsx'
 import { useAppStore } from '../store/store.js'
 import { useResolvedTheme } from '../utils/theme.js'
 
@@ -59,6 +60,7 @@ export function Layout() {
         </div>
         {isChatRoute ? <RightPanel /> : null}
       </div>
+      <IngestionModal />
     </div>
   )
 }

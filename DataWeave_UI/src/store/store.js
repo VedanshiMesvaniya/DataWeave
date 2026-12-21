@@ -816,24 +816,23 @@ export const useAppStore = create((set, get) => ({
     return uploaded
   },
 
-  // Upload + ingest a file into its own chat, streaming the 10-stage pipeline
-  // progress into a persistent card (kind: 'ingestion') that survives reload.
+  // Floating ingestion progress popup (not stored in chat history).
+  activeIngestion: null,
+  dismissIngestion: () => set({ activeIngestion: null }),
+
+  // Upload + ingest a file and stream stage progress into the popup card.
   ingestDocument: async (file) =>
     get()._streamIngestionCard({
       file,
-      title: `📄 ${file.name}`,
       stream: (onEvent) => uploadDocumentStream(file, onEvent),
       doneVerb: 'Ingested',
       failVerb: 'Ingestion',
     }),
 
-  // Replace an existing document with a new file. Uses the same streaming card
-  // so the user sees the full pipeline run; the backend keeps the old version
-  // live until the new one is fully indexed (safe atomic cutover).
+  // Replace an existing document with a new file using the same popup card.
   replaceDocument: async (oldDocumentId, file) =>
     get()._streamIngestionCard({
       file,
-      title: `♻️ Replace → ${file.name}`,
       stream: (onEvent) => replaceDocumentStream(oldDocumentId, file, onEvent),
       doneVerb: 'Replaced with',
       failVerb: 'Replace',
@@ -844,16 +843,11 @@ export const useAppStore = create((set, get) => ({
     await get().refreshDocuments()
   },
 
-  // Shared driver for ingest/replace: opens a chat, streams stage events into a
-  // persistent ingestion card, refreshes the document list, and persists the
-  // finished card so its step trace survives a reload.
-  _streamIngestionCard: async ({ file, title, stream, doneVerb, failVerb }) => {
-    const chat = await createChat(title)
-    const messageId = `ingest-${Date.now()}`
+  // Shared driver for ingest/replace: streams stage events into activeIngestion
+  // without creating a chat or persisting anything into chat history.
+  _streamIngestionCard: async ({ file, stream, doneVerb, failVerb }) => {
     const card = {
-      id: messageId,
-      role: 'assistant',
-      kind: 'ingestion',
+      id: `ingest-${Date.now()}`,
       fileName: file.name,
       status: 'running',
       steps: INGESTION_STAGES.map((label, i) => ({
@@ -865,27 +859,15 @@ export const useAppStore = create((set, get) => ({
       summary: null,
       content: '',
       createdAt: new Date().toISOString(),
-      chatId: chat.id,
     }
 
-    set((state) => ({
-      chats: [
-        { ...chat, title, isUntitled: false },
-        ...normalizeList(state.chats, []),
-      ],
-      activeChatId: chat.id,
-      messagesByChatId: { ...state.messagesByChatId, [chat.id]: [card] },
-      sidebarOpen: false,
-    }))
+    set({ activeIngestion: card, sidebarOpen: false })
 
     const patchCard = (updater) =>
       set((state) => ({
-        messagesByChatId: {
-          ...state.messagesByChatId,
-          [chat.id]: (state.messagesByChatId[chat.id] || []).map((m) =>
-            m.id === messageId ? { ...m, ...updater(m) } : m,
-          ),
-        },
+        activeIngestion: state.activeIngestion
+          ? { ...state.activeIngestion, ...updater(state.activeIngestion) }
+          : null,
       }))
 
     try {
@@ -904,8 +886,6 @@ export const useAppStore = create((set, get) => ({
           const result = event.result || {}
           patchCard((m) => ({
             status: event.skipped ? 'skipped' : 'done',
-            // Any stage not explicitly closed out (e.g. skipped uploads) is
-            // resolved so no spinner is left hanging.
             steps: m.steps.map((s) =>
               s.status === 'pending' || s.status === 'running'
                 ? { ...s, status: event.skipped ? 'skipped' : 'done' }
@@ -930,26 +910,7 @@ export const useAppStore = create((set, get) => ({
     }
 
     await get().refreshDocuments()
-
-    // Persist the finished card so the step trace stays after a reload.
-    const finalCard = (get().messagesByChatId[chat.id] || []).find((m) => m.id === messageId)
-    if (finalCard) {
-      try {
-        await persistIngestionCard(chat.id, {
-          id: finalCard.id,
-          fileName: finalCard.fileName,
-          status: finalCard.status,
-          steps: finalCard.steps,
-          summary: finalCard.summary,
-          content: finalCard.content,
-          createdAt: finalCard.createdAt,
-        })
-      } catch (error) {
-        console.warn('Failed to persist ingestion card:', error)
-      }
-    }
-
-    return finalCard
+    return get().activeIngestion
   },
 
   refreshDocuments: async () => {

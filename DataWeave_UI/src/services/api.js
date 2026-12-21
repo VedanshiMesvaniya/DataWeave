@@ -186,6 +186,11 @@ export async function getDocumentVersions(documentId) {
   return response.data
 }
 
+export async function getDocumentChunks(documentId) {
+  const response = await http.get(`/documents/${documentId}/chunks`)
+  return response.data
+}
+
 // Replace an existing document with a new file, streaming the same per-stage
 // ingestion progress as uploadDocumentStream. The version cutover (old → new)
 // happens server-side once the new content is fully indexed.

@@ -403,6 +403,53 @@ class QdrantStore:
         )
         logger.info("Set active=%s for document %s in Qdrant", active, document_id)
 
+    async def get_document_chunks(
+        self, document_id: str, limit: int = 200
+    ) -> list[dict[str, Any]]:
+        """Fetch stored chunks for a document from Qdrant (without vectors)."""
+        from qdrant_client.models import FieldCondition, Filter, MatchValue
+
+        client = await self._get_client()
+        qdrant_filter = Filter(
+            must=[
+                FieldCondition(
+                    key="document_id",
+                    match=MatchValue(value=document_id),
+                )
+            ]
+        )
+
+        chunks: list[dict[str, Any]] = []
+        offset: Any = None
+        while len(chunks) < limit:
+            page_size = min(100, limit - len(chunks))
+            points, offset = await client.scroll(
+                collection_name=self._collection_name,
+                scroll_filter=qdrant_filter,
+                limit=page_size,
+                offset=offset,
+                with_payload=True,
+                with_vectors=False,
+            )
+            for p in points:
+                payload = p.payload or {}
+                chunks.append(
+                    {
+                        "chunk_id": payload.get("chunk_id", str(p.id)),
+                        "chunk_type": payload.get("chunk_type", "prose"),
+                        "page_number": payload.get("page_number", 0),
+                        "token_count": payload.get("token_count", 0),
+                        "section_hierarchy": payload.get("section_hierarchy", []),
+                        "content": payload.get("content", ""),
+                        "confidence": payload.get("confidence", 1.0),
+                    }
+                )
+            if offset is None:
+                break
+
+        chunks.sort(key=lambda c: (c.get("page_number") or 0, c.get("chunk_id") or ""))
+        return chunks
+
     async def get_stats(self) -> dict[str, Any]:
         """Return collection statistics."""
         client = await self._get_client()

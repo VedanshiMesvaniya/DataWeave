@@ -4,6 +4,7 @@ import dayjs from 'dayjs'
 import { FileText, MoreVertical, PlusCircle, RotateCcw, Trash2, Upload } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
+import DocumentDetailModal from './DocumentDetailModal.jsx'
 import { useAppStore } from '../store/store.js'
 
 function fileExtension(name) {
@@ -25,6 +26,7 @@ export default function LeftPanel() {
   const [busyId, setBusyId] = useState(null)
   const [isUploading, setIsUploading] = useState(false)
   const [dialog, setDialog] = useState({ type: null, doc: null })
+  const [selectedDoc, setSelectedDoc] = useState(null)
 
   const replaceInputRef = useRef(null)
   const replaceTargetRef = useRef(null)
@@ -86,7 +88,6 @@ export default function LeftPanel() {
     if (!file || !targetId) return
     setBusyId(targetId)
     try {
-      navigate('/chat')
       await replaceDocument(targetId, file)
       toast.success('Document re-uploaded.')
     } catch (error) {
@@ -128,7 +129,6 @@ export default function LeftPanel() {
     if (!file) return
     try {
       setIsUploading(true)
-      navigate('/chat')
       await ingestDocument(file)
     } catch (error) {
       console.error(error)
@@ -153,7 +153,19 @@ export default function LeftPanel() {
             <p className="doc-card__empty">No documents yet. Upload one from Tools below.</p>
           ) : (
             documents.map((doc) => (
-              <div key={doc.id} className={`doc-item ${busyId === doc.id ? 'doc-item--busy' : ''}`}>
+              <div
+                key={doc.id}
+                className={`doc-item doc-item--clickable ${busyId === doc.id ? 'doc-item--busy' : ''}`}
+                onClick={() => setSelectedDoc(doc)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    setSelectedDoc(doc)
+                  }
+                }}
+              >
                 <span className="doc-item__icon">
                   <FileText size={16} />
                 </span>
@@ -169,7 +181,10 @@ export default function LeftPanel() {
                   type="button"
                   className="doc-item__menu-trigger"
                   aria-label={`Actions for ${doc.name}`}
-                  onClick={(event) => toggleDocMenu(doc, event)}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    toggleDocMenu(doc, event)
+                  }}
                   disabled={busyId === doc.id}
                 >
                   <MoreVertical size={14} />
@@ -230,6 +245,8 @@ export default function LeftPanel() {
 
       <input ref={replaceInputRef} type="file" style={{ display: 'none' }} onChange={onReplaceFileChosen} />
       <input ref={uploadInputRef} type="file" style={{ display: 'none' }} onChange={handleUploadFileChosen} />
+
+      <DocumentDetailModal doc={selectedDoc} onClose={() => setSelectedDoc(null)} />
 
       {dialog.type === 'delete'
         ? createPortal(

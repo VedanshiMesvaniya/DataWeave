@@ -85,6 +85,10 @@
       "get"
     ],
     [
+      "/api/documents/{document_id}/chunks",
+      "get"
+    ],
+    [
       "/api/documents/{document_id}",
       "delete"
     ],
@@ -687,6 +691,48 @@
           }
         },
         "summary": "Delete Document"
+      }
+    },
+    "/api/documents/{document_id}/chunks": {
+      "get": {
+        "description": "Return document metadata, version history, and stored chunks.",
+        "operationId": "get_document_chunks_api_documents__document_id__chunks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Document Chunks Api Documents  Document Id  Chunks Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Document Chunks"
       }
     },
     "/api/documents/{document_id}/versions": {

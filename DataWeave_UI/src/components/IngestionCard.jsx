@@ -11,14 +11,11 @@ function StepIcon({ status }) {
 }
 
 /**
- * Renders the step-by-step ingestion trace for an uploaded file. Streams live
- * while the pipeline runs and — because it's persisted as a normal message —
- * stays in the chat forever, like a Claude reasoning block.
+ * Renders the step-by-step ingestion trace for an uploaded file.
  */
-export default function IngestionCard({ message }) {
+export default function IngestionCard({ message, defaultOpen }) {
   const running = message.status === 'running'
-  // Collapse a finished trace by default; keep it open while running.
-  const [open, setOpen] = useState(running)
+  const [open, setOpen] = useState(defaultOpen ?? running)
   const steps = message.steps || []
   const doneCount = steps.filter((s) => s.status === 'done').length
 

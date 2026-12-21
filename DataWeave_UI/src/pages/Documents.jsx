@@ -5,6 +5,7 @@ import { Loader2, RefreshCw, RotateCcw, Trash2, Upload } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import Button from '../components/Button.jsx'
+import DocumentDetailModal from '../components/DocumentDetailModal.jsx'
 import Loader from '../components/Loader.jsx'
 import { useAppStore } from '../store/store.js'
 
@@ -40,6 +41,7 @@ export default function Documents() {
   const uploadInputRef = useRef(null)
   const [busyId, setBusyId] = useState(null)
   const [isUploading, setIsUploading] = useState(false)
+  const [selectedDoc, setSelectedDoc] = useState(null)
 
   const handleUploadClick = () => {
     uploadInputRef.current?.click()
@@ -51,8 +53,6 @@ export default function Documents() {
 
     try {
       setIsUploading(true)
-      // Opens a new chat and streams the live ingestion trace into it.
-      navigate('/chat')
       await ingestDocument(file)
     } catch (error) {
       console.error(error)
@@ -79,8 +79,6 @@ export default function Documents() {
     if (!file || !targetId) return
     setBusyId(targetId)
     try {
-      // Navigate first so the streaming ingestion card is visible as it runs.
-      navigate('/chat')
       await replaceDocument(targetId, file)
     } finally {
       setBusyId(null)
@@ -153,10 +151,19 @@ export default function Documents() {
         {documents.map((doc, index) => (
           <motion.article
             key={doc.id}
-            className="doc-row"
+            className="doc-row doc-row--clickable"
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.03 }}
+            onClick={() => setSelectedDoc(doc)}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                setSelectedDoc(doc)
+              }
+            }}
           >
             <div>
               <p className="doc-row__title">
@@ -170,7 +177,7 @@ export default function Documents() {
                 {doc.ingestedAt ? ` · Added ${dayjs(doc.ingestedAt).format('MMM D, HH:mm')}` : ''}
               </p>
             </div>
-            <div className="doc-row__actions">
+            <div className="doc-row__actions" onClick={(event) => event.stopPropagation()}>
               <Button
                 variant="secondary"
                 disabled={busyId === doc.id}
@@ -191,6 +198,8 @@ export default function Documents() {
           </motion.article>
         ))}
       </div>
+
+      <DocumentDetailModal doc={selectedDoc} onClose={() => setSelectedDoc(null)} />
     </section>
   )
 }

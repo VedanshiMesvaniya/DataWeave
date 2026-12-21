@@ -59,6 +59,31 @@ async def get_document_versions(document_id: str) -> list[dict[str, Any]]:
     ]
 
 
+@router.get("/documents/{document_id}/chunks")
+async def get_document_chunks(document_id: str) -> dict[str, Any]:
+    """Return document metadata, version history, and stored chunks."""
+    from src.rag.ingestion_registry import IngestionRegistry
+    from src.rag.stages.s11_vector_store import QdrantStore
+
+    registry = IngestionRegistry()
+    entry = registry.get_by_document_id(document_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    root = entry.get("lineage_root", document_id)
+    versions = registry.get_versions(root)
+    chunks = await QdrantStore().get_document_chunks(document_id)
+
+    return {
+        "document": _doc_view(entry, len(versions)),
+        "versions": [
+            {**_doc_view(v, len(versions)), "active": v.get("active", True)}
+            for v in versions
+        ],
+        "chunks": chunks,
+    }
+
+
 @router.delete("/documents/{document_id}")
 async def delete_document(document_id: str) -> dict[str, Any]:
     """Delete a document version from both the vector store and the registry."""
