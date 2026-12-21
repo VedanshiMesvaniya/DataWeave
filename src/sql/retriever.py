@@ -52,8 +52,8 @@ from src.sql.schema import (
     format_fk_rows,
     format_schema_rows,
 )
-from src.stages.s10_embeddings import EmbeddingService
-from src.stages.s11_vector_store import QdrantStore
+from src.rag.stages.s10_embeddings import EmbeddingService
+from src.rag.stages.s11_vector_store import QdrantStore
 
 logger = logging.getLogger(__name__)
 

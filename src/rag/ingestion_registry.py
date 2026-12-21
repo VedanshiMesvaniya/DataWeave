@@ -20,7 +20,7 @@ over time. This gives three guarantees at once:
      is never a window with zero active versions.
 
 **Persistence is durable and platform-independent.** The registry does not own
-its storage; it delegates to a :class:`~src.core.metadata_store.MetadataBackend`
+its storage; it delegates to a :class:`~src.rag.metadata_store.MetadataBackend`
 whose default (when Qdrant is configured) keeps metadata in Qdrant alongside the
 embeddings — a single source of truth that survives restarts, redeploys, and
 migration to any host. See ``metadata_store`` for details. The registry itself

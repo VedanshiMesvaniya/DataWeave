@@ -8,9 +8,9 @@ ColumnRegistry without a live connection.
 
 import pytest
 
-from src.core.sql_column_registry import ColumnRegistry
-from src.core.sql_dialects import get_dialect_profile
-from src.core.value_resolver import EntityValueResolver, _is_entity_column
+from src.sql.safety.columns import ColumnRegistry
+from src.sql.dialects import get_dialect_profile
+from src.sql.grounding.values import EntityValueResolver, _is_entity_column
 
 
 @pytest.fixture(autouse=True)

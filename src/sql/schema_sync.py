@@ -11,8 +11,8 @@ from src.models.schemas import Chunk, ChunkType, DocumentType
 from src.sql.dialects import SQLDialectProfile, get_dialect_profile
 from src.sql.executor import run_readonly_query
 from src.sql.schema import fetch_sqlite_foreign_keys, format_fk_rows, format_schema_rows
-from src.stages.s10_embeddings import EmbeddingService
-from src.stages.s11_vector_store import QdrantStore
+from src.rag.stages.s10_embeddings import EmbeddingService
+from src.rag.stages.s11_vector_store import QdrantStore
 
 logger = logging.getLogger(__name__)
 

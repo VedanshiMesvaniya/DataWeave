@@ -15,7 +15,7 @@ from fastapi.responses import StreamingResponse
 from src.core.config import settings
 from src.core.paths import safe_basename, unique_upload_dest
 from src.core.query_cache import get_shared_retrieval_cache
-from src.pipeline.ingestion import IngestionPipeline
+from src.rag.ingestion import IngestionPipeline
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -152,7 +152,7 @@ async def scan_ingest_folder() -> dict:
     short, ready-to-display status (covers the empty-folder and nothing-new
     cases) that the UI surfaces as a popup.
     """
-    from src.pipeline.folder_ingestion import scan_and_ingest
+    from src.rag.folder_ingestion import scan_and_ingest
 
     try:
         result = await scan_and_ingest()
@@ -203,7 +203,7 @@ async def replace_document_stream(old_document_id: str, file: UploadFile = File(
     Streams the same per-stage progress as ``/upload/stream``; the version
     cutover (old → new) happens once the new content is fully indexed.
     """
-    from src.core.ingestion_registry import IngestionRegistry
+    from src.rag.ingestion_registry import IngestionRegistry
 
     if IngestionRegistry().get_by_document_id(old_document_id) is None:
         raise HTTPException(status_code=404, detail="Document to replace not found")

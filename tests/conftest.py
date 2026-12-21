@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from src.core.query_cache import get_shared_retrieval_cache
-from src.stages.s12b_sql_retrieval import SQLRetriever
+from src.sql.retriever import SQLRetriever
 
 
 @pytest.fixture(autouse=True)

@@ -7,8 +7,8 @@ if _REPO_ROOT not in sys.path:
 
 import asyncio
 from src.pipeline.query import QueryPipeline
-from src.stages.s12b_sql_retrieval import SQLRetriever
-from src.core.db_client import run_readonly_query
+from src.sql.retriever import SQLRetriever
+from src.sql.executor import run_readonly_query
 from src.core.provider_client import ProviderRouter
 
 async def run_adversarial_tests():

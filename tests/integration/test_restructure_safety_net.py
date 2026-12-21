@@ -15,9 +15,10 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from src.core import config, db_client
+from src.core import config
+from src.sql import executor as db_client
 from src.main import app
-from src.stages.s12b_sql_retrieval import (
+from src.sql.retriever import (
     SQLRetriever,
     _get_raw_column_glossary,
     _load_glossary_lines,

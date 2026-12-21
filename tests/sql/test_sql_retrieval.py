@@ -17,7 +17,7 @@ import pytest
 from unittest.mock import AsyncMock
 
 from src.models.schemas import ChunkType
-from src.stages.s12b_sql_retrieval import (
+from src.sql.retriever import (
     SQLRetriever,
     _is_all_null,
     _load_relationships,
@@ -114,7 +114,8 @@ def live_db(tmp_path, monkeypatch):
     con.commit()
     con.close()
 
-    from src.core import config, db_client
+    from src.core import config
+    from src.sql import executor as db_client
 
     monkeypatch.setattr(config.settings, "db_engine", "sqlite", raising=False)
     monkeypatch.setattr(db_client, "DB_PATH", db_path, raising=False)

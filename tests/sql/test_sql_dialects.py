@@ -16,8 +16,8 @@ from pathlib import Path
 
 import pytest
 
-from src.core.sql_dialects import DIALECTS, SQLDialectProfile, get_dialect_profile
-from src.stages.s12b_sql_retrieval import SQLRetriever, format_schema_rows
+from src.sql.dialects import DIALECTS, SQLDialectProfile, get_dialect_profile
+from src.sql.retriever import SQLRetriever, format_schema_rows
 
 
 def _retriever(engine: str) -> SQLRetriever:
@@ -164,7 +164,7 @@ class TestSQLiteQueryPath:
         conn.commit()
         conn.close()
 
-        import src.core.db_client as db_client_mod
+        import src.sql.executor as db_client_mod
         from src.core import config
         monkeypatch.setattr(config.settings, "db_engine", "sqlite", raising=False)
         monkeypatch.setattr(db_client_mod, "DB_PATH", db_path)
@@ -172,14 +172,14 @@ class TestSQLiteQueryPath:
 
     @pytest.mark.asyncio
     async def test_select_returns_rows(self, sqlite_db: Path) -> None:
-        from src.core.db_client import run_readonly_query
+        from src.sql.executor import run_readonly_query
         rows = await run_readonly_query("SELECT * FROM gpu_sales ORDER BY id")
         assert len(rows) == 2
         assert rows[0]["model"] == "RTX 5090"
 
     @pytest.mark.asyncio
     async def test_limit_is_injected_when_absent(self, sqlite_db: Path) -> None:
-        from src.core.db_client import run_readonly_query
+        from src.sql.executor import run_readonly_query
         # Can't easily inspect the rewritten SQL string from here, but a
         # LIMIT-free query against a 2-row table returning exactly 2 rows
         # (not erroring, not truncating oddly) confirms injection didn't
@@ -189,14 +189,14 @@ class TestSQLiteQueryPath:
 
     @pytest.mark.asyncio
     async def test_oversized_limit_is_clamped(self, sqlite_db: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        import src.core.db_client as db_client_mod
+        import src.sql.executor as db_client_mod
         monkeypatch.setattr(db_client_mod, "MAX_ROWS", 1)
         rows = await db_client_mod.run_readonly_query("SELECT * FROM gpu_sales LIMIT 999999")
         assert len(rows) == 1
 
     @pytest.mark.asyncio
     async def test_missing_db_file_returns_empty_list(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        import src.core.db_client as db_client_mod
+        import src.sql.executor as db_client_mod
         from src.core import config
         monkeypatch.setattr(config.settings, "db_engine", "sqlite", raising=False)
         monkeypatch.setattr(db_client_mod, "DB_PATH", tmp_path / "does_not_exist.db")
@@ -229,13 +229,13 @@ class TestMySQLQueryPath:
 
     @pytest.mark.asyncio
     async def test_select_returns_rows(self) -> None:
-        from src.core.db_client import run_readonly_query
+        from src.sql.executor import run_readonly_query
         rows = await run_readonly_query("SELECT * FROM gpu_sales")
         assert isinstance(rows, list)
 
     @pytest.mark.asyncio
     async def test_schema_query_returns_column_rows(self) -> None:
-        from src.core.db_client import run_readonly_query
+        from src.sql.executor import run_readonly_query
         profile = get_dialect_profile("mysql")
         rows = await run_readonly_query(profile.schema_query)
         assert all({"table_name", "column_name", "data_type"} <= row.keys() for row in rows)
@@ -250,6 +250,6 @@ class TestMySQLQueryPath:
         specifically to confirm the read-only DB user is configured correctly
         as the actual last line of defense.
         """
-        from src.core.db_client import run_readonly_query
+        from src.sql.executor import run_readonly_query
         with pytest.raises(Exception, match="denied"):
             await run_readonly_query("DELETE FROM gpu_sales WHERE id = 1")
