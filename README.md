@@ -129,24 +129,26 @@ DataWeave/
 │   └── document-identity.html   # How document identity & dedup work
 ├── frontend/                    # Built UI output, served by FastAPI
 ├── src/
-│   ├── api/                     # ui.py, upload.py, query.py, speech.py — FastAPI routes
+│   ├── api/                     # ui/ (chats, messages, documents, settings), upload.py, query.py, speech.py
 │   ├── core/                    # config.py, provider_client.py, rate_limiter.py,
-│   │                             # confidence.py, db_client.py, sql_dialects.py,
-│   │                             # state.py, file_lock.py, paths.py, ingestion_registry.py,
-│   │                             # query_cache.py, speech.py
+│   │                             # confidence.py, state.py, file_lock.py, paths.py,
+│   │                             # query_cache.py, speech.py, embeddings.py, pipeline_metrics.py
 │   ├── models/schemas.py        # Pydantic models for every stage's output
-│   ├── pipeline/                # ingestion.py, query.py — stage orchestration
-│   ├── stages/                  # s01 ... s14, one file per pipeline stage
+│   ├── pipeline/query.py        # Joins document search and SQL retrieval
+│   ├── rag/                     # ingestion.py, folder_ingestion.py, retrieval.py,
+│   │                             # ingestion_registry.py, metadata_store.py, stages/ (s01–s11)
+│   ├── sql/                     # executor.py, schema.py, schema_sync.py, generation.py,
+│   │                             # retriever.py, dialects/, safety/, grounding/
 │   ├── cli.py                   # Command-line entrypoint
 │   └── main.py                  # FastAPI app entrypoint
-├── tests/                       # pytest suite
-├── scripts/                     # setup_db.py, smoke tests
+├── tests/                       # pytest suite (core/, rag/, sql/, integration/)
+├── scripts/                     # sql/ (setup_db.py, ...), smoke/ (check_providers.py, ...)
 ├── render.yaml                  # Render.com deploy blueprint
 ├── requirements.txt
 └── pyproject.toml
 ```
 
-`data/` is `.gitignore`d local runtime state, so nothing in it is ever reviewed in a diff — that makes it easy for a one-off debug or mock file (e.g. a stray `telemetry_events.jsonl`) to outlive the experiment that created it. `tests/test_data_dir_hygiene.py` asserts `data/` only ever contains the files listed above; add any new persisted file to that test's allow-list in the same change, or CI will flag it as an orphan.
+`data/` is `.gitignore`d local runtime state, so nothing in it is ever reviewed in a diff — that makes it easy for a one-off debug or mock file (e.g. a stray `telemetry_events.jsonl`) to outlive the experiment that created it. `tests/core/test_data_dir_hygiene.py` asserts `data/` only ever contains the files listed above; add any new persisted file to that test's allow-list in the same change, or CI will flag it as an orphan.
 
 ---
 
@@ -261,7 +263,7 @@ DataWave health
 - **Model routing** lives entirely in `config/providers.yaml` — edit the YAML to change which model handles which task, no code changes needed.
 - **Provider preference** can be set via `DEFAULT_PROVIDER` in `.env`, or switched live from the Settings page in the UI.
 - **Application state** (chats, messages, settings, dedup registry) is stored as flat JSON files under `data/` — no SQL server required for the app itself.
-- **Text-to-SQL** is a separate, optional stage that talks to your own structured database (SQLite by default, or MySQL). Every generated query is validated as a read-only `SELECT` before execution, and for MySQL you should also enforce this with a dedicated read-only database user as a second line of defense. Adding a new database engine means adding one entry to the dialect registry in `src/core/sql_dialects.py`.
+- **Text-to-SQL** is a separate, optional stage that talks to your own structured database (SQLite by default, or MySQL). Every generated query is validated as a read-only `SELECT` before execution, and for MySQL you should also enforce this with a dedicated read-only database user as a second line of defense. Adding a new database engine means adding one entry to the dialect registry in `src/sql/dialects/profiles.py`.
 - **Adding a new LLM provider:** implement the `LLMProvider` protocol in `src/core/provider_client.py` (`chat()`, `chat_stream()`, `vision()`), register it with `ProviderRouter`, then add it to `config/providers.yaml`.
 
 ## Further reading
