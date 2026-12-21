@@ -1,0 +1,1668 @@
+{
+  "ordered_endpoints": [
+    [
+      "/api/upload",
+      "post"
+    ],
+    [
+      "/api/upload/batch",
+      "post"
+    ],
+    [
+      "/api/upload/stream",
+      "post"
+    ],
+    [
+      "/api/ingest/folder",
+      "post"
+    ],
+    [
+      "/api/documents/{old_document_id}/replace",
+      "post"
+    ],
+    [
+      "/api/documents/{old_document_id}/replace/stream",
+      "post"
+    ],
+    [
+      "/api/query",
+      "post"
+    ],
+    [
+      "/api/overview",
+      "get"
+    ],
+    [
+      "/api/chats",
+      "get"
+    ],
+    [
+      "/api/chats",
+      "post"
+    ],
+    [
+      "/api/chats/{chat_id}",
+      "patch"
+    ],
+    [
+      "/api/chats/{chat_id}",
+      "delete"
+    ],
+    [
+      "/api/chats/{chat_id}/messages",
+      "get"
+    ],
+    [
+      "/api/chats/{chat_id}/messages",
+      "post"
+    ],
+    [
+      "/api/chats/{chat_id}/messages/stream",
+      "post"
+    ],
+    [
+      "/api/chats/{chat_id}/messages/ingestion",
+      "post"
+    ],
+    [
+      "/api/chats/{chat_id}/messages/{message_id}/feedback",
+      "post"
+    ],
+    [
+      "/api/chats/{chat_id}/document",
+      "post"
+    ],
+    [
+      "/api/chats/{chat_id}/title",
+      "post"
+    ],
+    [
+      "/api/documents",
+      "get"
+    ],
+    [
+      "/api/documents/{document_id}/versions",
+      "get"
+    ],
+    [
+      "/api/documents/{document_id}",
+      "delete"
+    ],
+    [
+      "/api/providers",
+      "get"
+    ],
+    [
+      "/api/providers/usage",
+      "get"
+    ],
+    [
+      "/api/pipeline/metrics",
+      "get"
+    ],
+    [
+      "/api/settings",
+      "get"
+    ],
+    [
+      "/api/settings",
+      "post"
+    ],
+    [
+      "/api/settings/sync-schema",
+      "post"
+    ],
+    [
+      "/api/transcribe",
+      "post"
+    ],
+    [
+      "/api/health",
+      "get"
+    ],
+    [
+      "/{full_path}",
+      "get"
+    ]
+  ],
+  "paths": {
+    "/api/chats": {
+      "get": {
+        "description": "List all chats.",
+        "operationId": "get_chats_api_chats_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Get Chats Api Chats Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Chats"
+      },
+      "post": {
+        "description": "Create a new chat.",
+        "operationId": "create_chat_api_chats_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Chat Api Chats Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Chat"
+      }
+    },
+    "/api/chats/{chat_id}": {
+      "delete": {
+        "description": "Delete a chat.",
+        "operationId": "delete_chat_api_chats__chat_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chat_id",
+            "required": true,
+            "schema": {
+              "title": "Chat Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Delete Chat Api Chats  Chat Id  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Chat"
+      },
+      "patch": {
+        "description": "Rename a chat.",
+        "operationId": "update_chat_api_chats__chat_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chat_id",
+            "required": true,
+            "schema": {
+              "title": "Chat Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Update Chat Api Chats  Chat Id  Patch",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Chat"
+      }
+    },
+    "/api/chats/{chat_id}/document": {
+      "post": {
+        "description": "Restructure a chat into a professional Markdown document (with charts).\n\nAn LLM turns the conversation into a titled, sectioned report and adds\nMermaid charts where the data supports them \u2014 even if the chat itself never\nrendered one. The frontend renders the returned Markdown to a formatted PDF.",
+        "operationId": "generate_chat_document_api_chats__chat_id__document_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chat_id",
+            "required": true,
+            "schema": {
+              "title": "Chat Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Generate Chat Document Api Chats  Chat Id  Document Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Chat Document"
+      }
+    },
+    "/api/chats/{chat_id}/messages": {
+      "get": {
+        "description": "Get all messages for a chat.",
+        "operationId": "get_messages_api_chats__chat_id__messages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chat_id",
+            "required": true,
+            "schema": {
+              "title": "Chat Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Get Messages Api Chats  Chat Id  Messages Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Messages"
+      },
+      "post": {
+        "description": "Send a message to a chat, process it via RAG, and return the response.",
+        "operationId": "send_message_api_chats__chat_id__messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chat_id",
+            "required": true,
+            "schema": {
+              "title": "Chat Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Send Message Api Chats  Chat Id  Messages Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Message"
+      }
+    },
+    "/api/chats/{chat_id}/messages/ingestion": {
+      "post": {
+        "description": "Persist a finished ingestion-progress card so it survives a reload.\n\nThe card streams live during upload (via /upload/stream); once ingestion\nfinishes the frontend calls this to keep the step-by-step trace in the chat\npermanently, like a normal message.",
+        "operationId": "persist_ingestion_card_api_chats__chat_id__messages_ingestion_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chat_id",
+            "required": true,
+            "schema": {
+              "title": "Chat Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngestionCard"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Persist Ingestion Card Api Chats  Chat Id  Messages Ingestion Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Persist Ingestion Card"
+      }
+    },
+    "/api/chats/{chat_id}/messages/stream": {
+      "post": {
+        "description": "Send a message to a chat and stream the RAG response via SSE.",
+        "operationId": "send_message_stream_api_chats__chat_id__messages_stream_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chat_id",
+            "required": true,
+            "schema": {
+              "title": "Chat Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Message Stream"
+      }
+    },
+    "/api/chats/{chat_id}/messages/{message_id}/feedback": {
+      "post": {
+        "description": "Persist a thumbs up/down rating and/or comment on an assistant message.",
+        "operationId": "set_message_feedback_api_chats__chat_id__messages__message_id__feedback_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chat_id",
+            "required": true,
+            "schema": {
+              "title": "Chat Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "title": "Message Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageFeedback"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Set Message Feedback Api Chats  Chat Id  Messages  Message Id  Feedback Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Message Feedback"
+      }
+    },
+    "/api/chats/{chat_id}/title": {
+      "post": {
+        "description": "Generate a concise, topic-aware title from a chat's first exchange.\n\nUses a fast, cheap model (fast_support route) so it never adds meaningful\nlatency. Persists the result and returns it. Falls back to a trimmed first\nmessage if the model is unavailable or returns nothing usable.",
+        "operationId": "generate_chat_title_api_chats__chat_id__title_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chat_id",
+            "required": true,
+            "schema": {
+              "title": "Chat Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Generate Chat Title Api Chats  Chat Id  Title Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Chat Title"
+      }
+    },
+    "/api/documents": {
+      "get": {
+        "description": "List the ingested documents (active versions only).\n\nReads from the ingestion registry (ingested_files.json) \u2014 the single source\nof truth the ingestion pipeline populates. Only the current (active) version\nof each lineage is listed; superseded versions are hidden here but remain\nqueryable via ``/documents/{id}/versions``.",
+        "operationId": "get_documents_api_documents_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Get Documents Api Documents Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Documents"
+      }
+    },
+    "/api/documents/{document_id}": {
+      "delete": {
+        "description": "Delete a document version from both the vector store and the registry.",
+        "operationId": "delete_document_api_documents__document_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Delete Document Api Documents  Document Id  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Document"
+      }
+    },
+    "/api/documents/{document_id}/versions": {
+      "get": {
+        "description": "Return the full version history of a document's lineage, oldest first.",
+        "operationId": "get_document_versions_api_documents__document_id__versions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Get Document Versions Api Documents  Document Id  Versions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Document Versions"
+      }
+    },
+    "/api/documents/{old_document_id}/replace": {
+      "post": {
+        "description": "Replace an existing document with a new file (safe atomic cutover).\n\nThe old version stays live until the new one is fully indexed, so a failure\nmid-ingestion never leaves the document with no active version.",
+        "operationId": "replace_document_api_documents__old_document_id__replace_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "old_document_id",
+            "required": true,
+            "schema": {
+              "title": "Old Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_replace_document_api_documents__old_document_id__replace_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Replace Document Api Documents  Old Document Id  Replace Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Replace Document"
+      }
+    },
+    "/api/documents/{old_document_id}/replace/stream": {
+      "post": {
+        "description": "Replace a document and receive real-time ingestion progress via SSE.\n\nStreams the same per-stage progress as ``/upload/stream``; the version\ncutover (old \u2192 new) happens once the new content is fully indexed.",
+        "operationId": "replace_document_stream_api_documents__old_document_id__replace_stream_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "old_document_id",
+            "required": true,
+            "schema": {
+              "title": "Old Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_replace_document_stream_api_documents__old_document_id__replace_stream_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Replace Document Stream"
+      }
+    },
+    "/api/health": {
+      "get": {
+        "description": "Health check with provider availability status.",
+        "operationId": "health_check_api_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Health Check Api Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health Check"
+      }
+    },
+    "/api/ingest/folder": {
+      "post": {
+        "description": "Scan the watched drop-folder and ingest any new files.\n\nContent-addressed dedup makes this idempotent: files already ingested are\nskipped, so it's safe to call repeatedly. The returned ``message`` is a\nshort, ready-to-display status (covers the empty-folder and nothing-new\ncases) that the UI surfaces as a popup.",
+        "operationId": "scan_ingest_folder_api_ingest_folder_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Scan Ingest Folder Api Ingest Folder Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Scan Ingest Folder"
+      }
+    },
+    "/api/overview": {
+      "get": {
+        "description": "Overview stats for the UI dashboard.",
+        "operationId": "get_overview_api_overview_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Overview Api Overview Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Overview"
+      }
+    },
+    "/api/pipeline/metrics": {
+      "get": {
+        "description": "Aggregated pipeline performance: total score, catches, blunders, breakdown.",
+        "operationId": "get_pipeline_metrics_api_pipeline_metrics_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Pipeline Metrics Api Pipeline Metrics Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Pipeline Metrics"
+      }
+    },
+    "/api/providers": {
+      "get": {
+        "description": "List selectable model providers for the settings picker.\n\nOnly providers with a configured API key are offered, plus an always-present\n\"Auto\" option. OpenRouter leads the list and is the default soft pin; if it\nisn't configured, the effective default degrades to \"auto\".",
+        "operationId": "get_providers_api_providers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Providers Api Providers Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Providers"
+      }
+    },
+    "/api/providers/usage": {
+      "get": {
+        "description": "Live per-provider quota usage for the settings usage meter.\n\nReads the process-wide RateLimiter (shared across all requests), so the\nRPM/RPD figures reflect real, cumulative traffic rather than a single\nrequest. Only providers with a configured API key are reported; each entry\ncarries used/limit for both the per-minute and per-day windows plus any\nremaining 429 backoff.",
+        "operationId": "get_provider_usage_api_providers_usage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Provider Usage Api Providers Usage Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Provider Usage"
+      }
+    },
+    "/api/query": {
+      "post": {
+        "description": "Query ingested documents using the RAG pipeline.\n\nSupports optional metadata filtering via the ``filters`` field to\nconstrain retrieval to specific document types, files, or page ranges.",
+        "operationId": "query_documents_api_query_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Query Documents Api Query Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Query Documents"
+      }
+    },
+    "/api/settings": {
+      "get": {
+        "description": "Get UI settings.",
+        "operationId": "get_settings_api_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Settings Api Settings Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Settings"
+      },
+      "post": {
+        "description": "Save UI settings.",
+        "operationId": "save_settings_api_settings_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Settings",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Save Settings Api Settings Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Settings"
+      }
+    },
+    "/api/settings/sync-schema": {
+      "post": {
+        "description": "Sync the live database schema into the vector store for Schema RAG.\n\nFetches all tables from the configured database, embeds each table's\nCREATE TABLE statement as a separate chunk, and upserts them into\nQdrant.  Old schema chunks are deleted first to avoid stale data.",
+        "operationId": "sync_schema_api_settings_sync_schema_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Sync Schema Api Settings Sync Schema Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sync Schema"
+      }
+    },
+    "/api/transcribe": {
+      "post": {
+        "description": "Transcribe an uploaded audio clip to text using local Whisper.\n\nReturns ``{\"text\": \"...\"}`` on success. The audio is written to a\ntemporary file for the duration of the request and always deleted\nafterwards \u2014 nothing is persisted.",
+        "operationId": "transcribe_audio_api_transcribe_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_transcribe_audio_api_transcribe_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Transcribe Audio Api Transcribe Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Transcribe Audio"
+      }
+    },
+    "/api/upload": {
+      "post": {
+        "description": "Upload and ingest a single document into the RAG pipeline.",
+        "operationId": "upload_document_api_upload_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_document_api_upload_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Upload Document Api Upload Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Document"
+      }
+    },
+    "/api/upload/batch": {
+      "post": {
+        "description": "Upload and ingest multiple documents concurrently (max 3 at a time).",
+        "operationId": "upload_documents_batch_api_upload_batch_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_documents_batch_api_upload_batch_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Upload Documents Batch Api Upload Batch Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Documents Batch"
+      }
+    },
+    "/api/upload/stream": {
+      "post": {
+        "description": "Upload a document and receive real-time ingestion progress via SSE.",
+        "operationId": "upload_document_stream_api_upload_stream_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_document_stream_api_upload_stream_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Document Stream"
+      }
+    },
+    "/{full_path}": {
+      "get": {
+        "description": "Serve the React Single Page App.",
+        "operationId": "serve_spa__full_path__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "full_path",
+            "required": true,
+            "schema": {
+              "title": "Full Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Serve Spa"
+      }
+    }
+  },
+  "routes": [
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "name": "openapi",
+      "path": "/openapi.json"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "name": "swagger_ui_html",
+      "path": "/docs"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "name": "swagger_ui_redirect",
+      "path": "/docs/oauth2-redirect"
+    },
+    {
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "name": "redoc_html",
+      "path": "/redoc"
+    },
+    {
+      "methods": [],
+      "name": "assets",
+      "path": "/assets"
+    },
+    {
+      "methods": [],
+      "name": null,
+      "path": null
+    },
+    {
+      "methods": [],
+      "name": null,
+      "path": null
+    },
+    {
+      "methods": [],
+      "name": null,
+      "path": null
+    },
+    {
+      "methods": [],
+      "name": null,
+      "path": null
+    },
+    {
+      "methods": [
+        "GET"
+      ],
+      "name": "health_check",
+      "path": "/api/health"
+    },
+    {
+      "methods": [
+        "GET"
+      ],
+      "name": "serve_spa",
+      "path": "/{full_path:path}"
+    }
+  ],
+  "schemas": {
+    "Body_replace_document_api_documents__old_document_id__replace_post": {
+      "properties": {
+        "file": {
+          "contentMediaType": "application/octet-stream",
+          "title": "File",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file"
+      ],
+      "title": "Body_replace_document_api_documents__old_document_id__replace_post",
+      "type": "object"
+    },
+    "Body_replace_document_stream_api_documents__old_document_id__replace_stream_post": {
+      "properties": {
+        "file": {
+          "contentMediaType": "application/octet-stream",
+          "title": "File",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file"
+      ],
+      "title": "Body_replace_document_stream_api_documents__old_document_id__replace_stream_post",
+      "type": "object"
+    },
+    "Body_transcribe_audio_api_transcribe_post": {
+      "properties": {
+        "file": {
+          "contentMediaType": "application/octet-stream",
+          "title": "File",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file"
+      ],
+      "title": "Body_transcribe_audio_api_transcribe_post",
+      "type": "object"
+    },
+    "Body_upload_document_api_upload_post": {
+      "properties": {
+        "file": {
+          "contentMediaType": "application/octet-stream",
+          "title": "File",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file"
+      ],
+      "title": "Body_upload_document_api_upload_post",
+      "type": "object"
+    },
+    "Body_upload_document_stream_api_upload_stream_post": {
+      "properties": {
+        "file": {
+          "contentMediaType": "application/octet-stream",
+          "title": "File",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file"
+      ],
+      "title": "Body_upload_document_stream_api_upload_stream_post",
+      "type": "object"
+    },
+    "Body_upload_documents_batch_api_upload_batch_post": {
+      "properties": {
+        "files": {
+          "items": {
+            "contentMediaType": "application/octet-stream",
+            "type": "string"
+          },
+          "title": "Files",
+          "type": "array"
+        }
+      },
+      "required": [
+        "files"
+      ],
+      "title": "Body_upload_documents_batch_api_upload_batch_post",
+      "type": "object"
+    },
+    "ChatCreate": {
+      "properties": {
+        "title": {
+          "default": "New Chat",
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "title": "ChatCreate",
+      "type": "object"
+    },
+    "ChatUpdate": {
+      "properties": {
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "title": "ChatUpdate",
+      "type": "object"
+    },
+    "HTTPValidationError": {
+      "properties": {
+        "detail": {
+          "items": {
+            "$ref": "#/components/schemas/ValidationError"
+          },
+          "title": "Detail",
+          "type": "array"
+        }
+      },
+      "title": "HTTPValidationError",
+      "type": "object"
+    },
+    "IngestionCard": {
+      "description": "A persisted ingestion-progress card (the step-by-step upload trace).",
+      "properties": {
+        "content": {
+          "default": "",
+          "title": "Content",
+          "type": "string"
+        },
+        "createdAt": {
+          "title": "Createdat",
+          "type": "string"
+        },
+        "fileName": {
+          "title": "Filename",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Steps",
+          "type": "array"
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Summary"
+        }
+      },
+      "required": [
+        "id",
+        "fileName",
+        "status",
+        "steps",
+        "createdAt"
+      ],
+      "title": "IngestionCard",
+      "type": "object"
+    },
+    "MessageFeedback": {
+      "properties": {
+        "comment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Comment"
+        },
+        "feedback": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Feedback"
+        }
+      },
+      "title": "MessageFeedback",
+      "type": "object"
+    },
+    "QueryRequest": {
+      "description": "Request body for the query endpoint.",
+      "properties": {
+        "filters": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Filters"
+        },
+        "question": {
+          "title": "Question",
+          "type": "string"
+        },
+        "rerank_top_k": {
+          "default": 6,
+          "title": "Rerank Top K",
+          "type": "integer"
+        },
+        "top_k": {
+          "default": 30,
+          "title": "Top K",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "question"
+      ],
+      "title": "QueryRequest",
+      "type": "object"
+    },
+    "SendMessage": {
+      "properties": {
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Provider"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "title": "SendMessage",
+      "type": "object"
+    },
+    "ValidationError": {
+      "properties": {
+        "ctx": {
+          "title": "Context",
+          "type": "object"
+        },
+        "input": {
+          "title": "Input"
+        },
+        "loc": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "title": "Location",
+          "type": "array"
+        },
+        "msg": {
+          "title": "Message",
+          "type": "string"
+        },
+        "type": {
+          "title": "Error Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "loc",
+        "msg",
+        "type"
+      ],
+      "title": "ValidationError",
+      "type": "object"
+    }
+  }
+}

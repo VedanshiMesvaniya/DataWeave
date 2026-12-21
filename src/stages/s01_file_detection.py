@@ -146,8 +146,28 @@ def detect_file(file_path: str | Path) -> FileDetectionResult:
         mime = "application/octet-stream"
 
     # Cross-check: if magic says one thing and extension says another,
-    # trust magic bytes but log the discrepancy.
+    # trust magic bytes — except for structured text formats that libmagic
+    # frequently classifies as text/plain (e.g. .md) or application/vnd.ms-excel
+    # (Windows libmagic on plain .csv). Never override real OLE2 binary files.
     ext_category = _EXT_MAP.get(extension, FileCategory.UNKNOWN)
+    _TEXT_STRUCTURED = {
+        FileCategory.CSV,
+        FileCategory.TSV,
+        FileCategory.MARKDOWN,
+        FileCategory.JSON,
+        FileCategory.XML,
+        FileCategory.HTML,
+    }
+    if ext_category in _TEXT_STRUCTURED and category != ext_category:
+        is_ole2 = False
+        if mime == "application/vnd.ms-excel":
+            try:
+                is_ole2 = path.read_bytes()[:8].startswith(b"\xd0\xcf\x11\xe0")
+            except OSError:
+                is_ole2 = False
+        if mime == "text/plain" or (ext_category == FileCategory.CSV and mime == "application/vnd.ms-excel" and not is_ole2):
+            category = ext_category
+
     if ext_category != FileCategory.UNKNOWN and category != ext_category:
         logger.warning(
             "File type mismatch for '%s': magic says %s (%s), extension says %s — trusting magic",

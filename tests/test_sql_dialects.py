@@ -165,6 +165,8 @@ class TestSQLiteQueryPath:
         conn.close()
 
         import src.core.db_client as db_client_mod
+        from src.core import config
+        monkeypatch.setattr(config.settings, "db_engine", "sqlite", raising=False)
         monkeypatch.setattr(db_client_mod, "DB_PATH", db_path)
         return db_path
 
@@ -195,6 +197,8 @@ class TestSQLiteQueryPath:
     @pytest.mark.asyncio
     async def test_missing_db_file_returns_empty_list(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         import src.core.db_client as db_client_mod
+        from src.core import config
+        monkeypatch.setattr(config.settings, "db_engine", "sqlite", raising=False)
         monkeypatch.setattr(db_client_mod, "DB_PATH", tmp_path / "does_not_exist.db")
         rows = await db_client_mod.run_readonly_query("SELECT * FROM gpu_sales")
         assert rows == []

@@ -131,7 +131,10 @@ async def test_fallback_blocked_when_dims_differ():
 
 
 @pytest.mark.asyncio
-async def test_no_fallback_raises_runtime_error():
+async def test_no_fallback_raises_runtime_error(monkeypatch: pytest.MonkeyPatch):
+    from src.core.config import settings
+    monkeypatch.setattr(settings, "jina_api_key", "")
+    monkeypatch.setattr(settings, "gemini_api_key", "")
     primary = _FakeAdapter(fail=True)
     svc = EmbeddingService(primary=primary, fallback=None)
 
