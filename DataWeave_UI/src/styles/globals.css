@@ -3952,8 +3952,14 @@ html, body, #root {
 }
 
 .ingest-modal__ok {
-  min-width: 92px;
+  min-width: 96px;
   justify-content: center;
+  gap: 8px;
+}
+
+.ingest-modal__ok:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
 }
 
 .doc-item--clickable,

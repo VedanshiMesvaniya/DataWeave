@@ -1,4 +1,6 @@
 import { createPortal } from 'react-dom'
+import { Loader2 } from 'lucide-react'
+import Button from './Button.jsx'
 import IngestionCard from './IngestionCard.jsx'
 import { useAppStore } from '../store/store.js'
 
@@ -29,14 +31,21 @@ export default function IngestionModal() {
       >
         <IngestionCard message={activeIngestion} defaultOpen />
         <div className="ingest-modal__footer">
-          <button
-            type="button"
-            className="btn btn--primary ingest-modal__ok"
+          <Button
+            variant="primary"
+            className="ingest-modal__ok"
             disabled={running}
             onClick={dismissIngestion}
           >
-            {running ? 'Processing…' : 'OK'}
-          </button>
+            {running ? (
+              <>
+                <Loader2 size={15} className="spin" />
+                <span>Processing…</span>
+              </>
+            ) : (
+              <span>OK</span>
+            )}
+          </Button>
         </div>
       </div>
     </div>,
