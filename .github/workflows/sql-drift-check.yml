@@ -1,8 +1,8 @@
 name: SQL drift check
 
-# Runs the glossary/relationships drift validator (src/core/sql_drift_validator.py)
+# Runs the glossary/relationships drift validator (src/sql/safety/drift.py)
 # on every push and PR so a renamed/dropped column in the live schema snapshot
-# (evals/globalmind/globalmind_schema.json) is caught before it reaches
+# (evals/dataweave/dataweave_schema.json) is caught before it reaches
 # production, instead of surfacing later as a confident, wrong SQL answer.
 on:
   push:
@@ -26,4 +26,4 @@ jobs:
         run: pip install sqlglot
 
       - name: Run SQL drift validator
-        run: python -m src.core.sql_drift_validator
+        run: python -m src.sql.safety.drift

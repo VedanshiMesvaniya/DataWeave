@@ -25,8 +25,8 @@ DataWeave/
 ├── DataWeave_UI/   # React frontend source (Vite)
 ├── frontend/       # Compiled UI, served directly by FastAPI (build output)
 ├── config/         # providers.yaml — LLM routing rules & fallback chains
-├── tests/          # pytest suite (unit + integration)
-├── scripts/        # Dev/ops scripts (setup_db.py, manual smoke checks)
+├── tests/          # pytest suite (core/, rag/, sql/, integration/)
+├── scripts/        # Dev/ops scripts (scripts/sql/setup_db.py, scripts/smoke/)
 ├── docs/           # Documentation (this file, DEPLOY.md, design-history/)
 ├── data/           # Runtime state — chats, uploads, SQLite DB (gitignored)
 ├── render.yaml     # Render deploy blueprint
@@ -56,12 +56,12 @@ The central nervous system. Uses `pydantic_settings` to load the `.env` file. It
 ### `src/core/state.py` (Database Replacement)
 We use a JSON-based Data Access Object (DAO) pattern. The `UIStateManager` reads/writes entirely to the `data/` directory (`chats.json`, `messages.json`, `documents.json`, `settings.json`). To ensure concurrency safety across asynchronous API calls, it implements file-level advisory locking via `file_lock.py` / `portalocker` (cross-platform: Linux, macOS, and Windows). Writes are atomic: data is written to a temp file first, then renamed, preventing corruption on crash. This ensures the app is highly portable, safe for parallel access, and has zero database setup costs.
 
-`data/` is `.gitignore`d, so its contents are never reviewed in a code diff — a debug script that once wrote a one-off file there can leave it behind indefinitely with nothing to notice. `tests/test_data_dir_hygiene.py` closes that gap: it enumerates every file/directory the current code actually writes under `data/` (this file, `pipeline_metrics.py`, `metadata_store.py`, and the upload/processed/inbox dirs from `config.py`) and fails if anything else shows up. Adding a new persisted file means adding it to that allow-list in the same change.
+`data/` is `.gitignore`d, so its contents are never reviewed in a code diff — a debug script that once wrote a one-off file there can leave it behind indefinitely with nothing to notice. `tests/core/test_data_dir_hygiene.py` closes that gap: it enumerates every file/directory the current code actually writes under `data/` (`state.py`, `pipeline_metrics.py`, `src/rag/metadata_store.py`, and the upload/processed/inbox dirs from `config.py`) and fails if anything else shows up. Adding a new persisted file means adding it to that allow-list in the same change.
 
 ### `src/core/file_lock.py` (Cross-Platform Locking)
-Wraps `portalocker` into a clean context manager with `LockMode.SHARED` (read) and `LockMode.EXCLUSIVE` (write). This replaces the previous `fcntl`-based locking, which was Unix-only. Both `state.py` and `ingestion_registry.py` share this single abstraction so the locking strategy lives in one place.
+Wraps `portalocker` into a clean context manager with `LockMode.SHARED` (read) and `LockMode.EXCLUSIVE` (write). This replaces the previous `fcntl`-based locking, which was Unix-only. Both `state.py` and `src/rag/ingestion_registry.py` share this single abstraction so the locking strategy lives in one place.
 
-### `src/core/ingestion_registry.py` (Deduplication State)
+### `src/rag/ingestion_registry.py` (Deduplication State)
 Provides stateful tracking of ingested documents via **content-addressed** SHA-256 hashing (stored in `data/ingested_files.json`). Identity is the file's *content*, not its name: byte-identical re-uploads are skipped (no redundant API calls), while any new content becomes a distinct document — even if it shares a filename with an existing one. Uploads are stored in a unique per-upload subdirectory, so two different files that share a name (e.g. two people's `resume.pdf`) never overwrite each other on disk or collide in identity, and neither is ever destroyed. Re-uploading an edited file therefore adds a second document rather than replacing the first (delete the old one explicitly to remove it).
 
 ### `src/core/provider_client.py` (The Routing Engine)
@@ -93,8 +93,8 @@ Path-safety helpers for handling untrusted, caller-supplied path fragments:
 ### `src/core/confidence.py` (QA Gates)
 Scores OCR and table-extraction output against multiple heuristics (garbage-character ratio, dictionary-word ratio, cross-checking OCR text against engine confidence) before allowing it into the vector store. Low-confidence extractions are flagged rather than silently corrupting retrieval.
 
-### `src/core/db_client.py` & `src/core/sql_dialects.py` (Text-to-SQL)
-Read-only Text-to-SQL execution engine. `db_client.py` handles connection management and query execution for SQLite and MySQL. `sql_dialects.py` provides a `DIALECTS` registry — each entry is a simple dict with prompt wording, sqlglot dialect name, and schema introspection query. Adding a new database engine is a one-entry addition, not a new class hierarchy.
+### `src/sql/executor.py` & `src/sql/dialects/profiles.py` (Text-to-SQL)
+Read-only Text-to-SQL execution engine. `src/sql/executor.py` handles connection management and query execution for SQLite and MySQL. `src/sql/dialects/profiles.py` provides a `DIALECTS` registry — each entry is a simple dict with prompt wording, sqlglot dialect name, and schema introspection query. Adding a new database engine is a one-entry addition, not a new class hierarchy.
 
 ### `src/core/query_cache.py` (Per-Chat Retrieval Cache)
 A thread-safe, in-memory `RetrievalCache` (process-local singleton via `get_shared_retrieval_cache()`, mirroring `get_shared_rate_limiter()`) that caches the *retrieval* half of a query — vector chunks and SQL results — keyed by `(chat_id, normalized question)`. It does **not** cache the generated answer.
@@ -104,10 +104,10 @@ A thread-safe, in-memory `RetrievalCache` (process-local singleton via `get_shar
 - **TTL**: entries expire after 30 minutes (`TTL_SECONDS`), so a long-running chat that drifts topic without an exact repeat question won't serve arbitrarily stale chunks.
 - **Bounded growth**: capped at 50 entries per chat (`_MAX_ENTRIES_PER_CHAT`); once exceeded, the single oldest entry is evicted rather than maintaining a full LRU.
 - **Filtered queries always bypass the cache** — a `document_type`/`source_file`/etc. filter changes what *should* be retrieved, so a prior unfiltered (or differently filtered) fetch can't safely be reused.
-- **Invalidation**: `invalidate_all()` is called from every ingestion-mutating path in `src/api/upload.py` and `src/api/ui.py` (upload, batch upload, streamed upload, folder scan, document replace, document delete) — the underlying vector/SQL data changed, so every cached retrieval is now potentially stale. `invalidate_chat()` is called on chat deletion to free memory for chats that no longer exist.
+- **Invalidation**: `invalidate_all()` is called from every ingestion-mutating path in `src/api/upload.py` and `src/api/ui/documents.py` (upload, batch upload, streamed upload, folder scan, document replace, document delete) — the underlying vector/SQL data changed, so every cached retrieval is now potentially stale. `invalidate_chat()` is called on chat deletion to free memory for chats that no longer exist.
 - **Restart-safe by design**: it's a cost-saving optimization, not a correctness store — losing it on process restart is fine.
 
-`QueryPipeline.query()` / `query_stream()` (`src/pipeline/query.py`) accept a `chat_id` and check the cache before running stages 11/12/14 (vector retrieve, rerank, SQL retrieval). On a hit, those stages are skipped and the cached chunks feed straight into stage 13 (generate); the streaming path surfaces this as a `"Reused earlier retrieval"` thinking step so the UI's reasoning trace still makes sense. Stage 13 (generation) is never cached — the answer is always produced fresh from whichever chunks (cached or freshly fetched) are in hand, so responses stay current even when retrieval is reused. `chat_id` is threaded through from `src/api/ui.py`'s `send_message` and `send_message_stream` endpoints.
+`QueryPipeline.query()` / `query_stream()` (`src/pipeline/query.py`) accept a `chat_id` and check the cache before running stages 11/12/14 (vector retrieve, rerank, SQL retrieval). On a hit, those stages are skipped and the cached chunks feed straight into stage 13 (generate); the streaming path surfaces this as a `"Reused earlier retrieval"` thinking step so the UI's reasoning trace still makes sense. Stage 13 (generation) is never cached — the answer is always produced fresh from whichever chunks (cached or freshly fetched) are in hand, so responses stay current even when retrieval is reused. `chat_id` is threaded through from `src/api/ui/messages.py`'s `send_message` and `send_message_stream` endpoints.
 
 ### `src/core/speech.py` (Voice Input — Local Transcription)
 `SpeechTranscriber` wraps a lazily-loaded `faster_whisper.WhisperModel` (`large-v3-turbo` by default). It is deliberately isolated from the rest of the engine room: its public surface is `transcribe_file(path) -> str` / `transcribe_file_async(path) -> str`, and it never imports `QueryPipeline`, the provider router, or Qdrant. This keeps voice input a pure "audio in, text out" utility that the query pipeline doesn't need to know exists.
@@ -126,8 +126,8 @@ A thread-safe, in-memory `RetrievalCache` (process-local singleton via `get_shar
 
 ## 3. The API Layer (`src/api/`)
 
-### `src/api/ui.py` (UI Backend — The Largest API File)
-This is the primary API surface for the React frontend (~505 lines). It handles:
+### `src/api/ui/` (UI Backend — Split by Topic)
+This is the primary API surface for the React frontend (`chats.py`, `messages.py`, `documents.py`, `settings.py`, and `common.py`). It handles:
 - **Chat CRUD**: `POST /api/chats` (create), `GET /api/chats` (list), `PATCH /api/chats/{id}` (rename), `DELETE /api/chats/{id}` (delete).
 - **Message Streaming**: `POST /api/chats/{id}/messages/stream` — accepts a user message, runs the full QueryPipeline, and yields SSE events (`thinking`, `chunk`, `done`) back to the UI.
 - **Provider Listing**: `GET /api/providers` — returns available providers with human-readable labels and availability status for the UI provider picker.
@@ -149,12 +149,12 @@ Voice input endpoint, independent of the chat/query state layer:
 
 ---
 
-## 4. The 14-Stage RAG Pipeline (`src/stages/`)
+## 4. The 14-Stage RAG Pipeline (`src/rag/` & `src/sql/`)
 
-The ingest and query logic is rigorously decoupled into 14 explicit stages, ensuring atomic processing and easy debugging.
+The ingest and query logic is rigorously decoupled into explicit stages, ensuring atomic processing and easy debugging.
 
-### Ingestion Pipeline (`src/pipeline/ingestion.py`)
-Documents are passed sequentially through stages 1–11 in memory. If a stage fails, the document is discarded without corrupting the database.
+### Ingestion Pipeline (`src/rag/ingestion.py`)
+Documents are passed sequentially through stages 1–11 in memory under `src/rag/stages/`. If a stage fails, the document is discarded without corrupting the database.
 
 * **s01_file_detection.py**: Wraps `python-magic` and `filetype` to securely validate MIME types, preventing spoofed files. Supports PDF, DOCX, PPTX, XLSX, CSV, TSV, Markdown, Plaintext, HTML, XML, JSON, and images.
 * **s02_classification.py**: Uses zero-shot LLM classification to categorize the document (e.g., Financial Report vs. Scientific Paper). This informs downstream extraction rules.
@@ -170,14 +170,14 @@ Documents are passed sequentially through stages 1–11 in memory. If a stage fa
 ### Retrieval Pipeline (`src/pipeline/query.py`)
 When a user submits a prompt, it triggers stages 12–14. The `QueryPipeline` orchestrates the flow and emits `ThinkingStep` events for the UI's reasoning trace. Before running retrieval, it checks the per-chat `RetrievalCache` (`src/core/query_cache.py`, see above) for an exact-or-trivially-reworded repeat of the same question in the same chat; on a hit, stages 12 and 14 are skipped and the cached chunks are reused, while stage 13 (generation) always runs fresh. Filtered queries never consult the cache.
 
-* **s12_s13_s14_retrieval.py**: 
+* **`src/rag/retrieval.py`** (Stages 12–14):
   - **Stage 12 (Retrieve):** Embeds the user prompt, queries Qdrant using **Hybrid Search (Dense + Sparse)** with optional **Metadata Filters**, and pulls 50 chunks via RRF fusion. Includes document diversity enforcement and exhaustive query detection.
   - **Stage 13 (Rerank):** Sends the 50 chunks to Jina's Cross-Encoder Reranker to re-order them based on deep contextual relevance to the prompt.
   - **Stage 14 (Generate):** Formats the top 25 chunks into a massive context block and feeds it to the `ProviderRouter`. Enforces citation generation via footnotes (e.g., `[1]`), and yields the generative answer chunk-by-chunk for real-time UI streaming. Detects visualization queries and can generate Mermaid chart markup.
 
-* **s12b_sql_retrieval.py** (Text-to-SQL):
+* **`src/sql/retriever.py`** (Stage 12b Text-to-SQL, backed by `generation.py`, `schema.py`, `executor.py`, `safety/`, and `grounding/`):
   - Translates natural language to SQL using an LLM with the database schema as context.
-  - **Grounded in real data, not just schema** (`src/core/value_resolver.py`): schema alone tells the model column *names*, not what's actually stored in them, so a question naming a specific customer, product, category, or status used to make the model guess the exact string. `EntityValueResolver` samples the real distinct values of name/category/status-like columns from the live database once per process (cached, heuristic column selection skips IDs/amounts/dates), matches the question's words against those sampled values in memory, and injects only the matches into the SQL-generation prompt as a "Real data values matching this question" block. The model is told to use that exact value verbatim instead of reconstructing its own spelling/casing, so it reliably resolves specific named entities and categories instead of just answering from the schema shape.
+  - **Grounded in real data, not just schema** (`src/sql/grounding/values.py`): schema alone tells the model column *names*, not what's actually stored in them, so a question naming a specific customer, product, category, or status used to make the model guess the exact string. `EntityValueResolver` samples the real distinct values of name/category/status-like columns from the live database once per process (cached, heuristic column selection skips IDs/amounts/dates), matches the question's words against those sampled values in memory, and injects only the matches into the SQL-generation prompt as a "Real data values matching this question" block. The model is told to use that exact value verbatim instead of reconstructing its own spelling/casing, so it reliably resolves specific named entities and categories instead of just answering from the schema shape.
   - Every generated query is AST-validated via `sqlglot` to ensure it's a read-only `SELECT`.
   - Results are capped to a maximum row count.
   - Results are injected into the RAG context alongside vector-retrieved chunks.
@@ -251,20 +251,20 @@ Instead of running a separate Node server, we use `npm run build` to compile the
 ### Trace B: A User Chat Query
 1. User types "Compare benchmarks" in the React UI.
 2. React fires `fetch` to `POST /api/chats/chat-123/messages/stream` using a stream reader.
-3. `api/ui.py` creates a "user" message in `messages.json` and calls `QueryPipeline.query_stream()`.
+3. `src/api/ui/messages.py` creates a "user" message in `messages.json` and calls `QueryPipeline.query_stream()`.
 4. Stage 12 embeds "Compare benchmarks" and pulls 50 chunks from Qdrant via Hybrid Search.
 5. Stage 13 reranks them to the top 25 chunks.
 6. Stage 14 heuristically identifies this prompt as a `reasoning` task.
 7. `ProviderRouter` sends the prompt + 25 chunks to Groq's Llama 3.3 70B (priority 1 for reasoning) invoking the `chat_stream` generator.
-8. `ui.py` streams SSE events back to the UI: `{"type": "thinking", ...}` for reasoning trace steps, then `{"type": "chunk", "text": "..."}` for answer tokens.
+8. `src/api/ui/messages.py` streams SSE events back to the UI: `{"type": "thinking", ...}` for reasoning trace steps, then `{"type": "chunk", "text": "..."}` for answer tokens.
 9. React receives the `thinking` events and populates the `ThinkingTrace` component (auto-expanded). Then receives `chunk` events and visually types the response iteratively in real-time.
 10. Once the LLM completes, `QueryPipeline` yields the final `QueryResult` object, extracting citations and mapping them to `[1]` format.
-11. `ui.py` sends the final formatted `{"type": "done", "message": ...}` payload via SSE, updating `messages.json`. React swaps the raw streamed message with the polished Markdown text, citation superscripts, and any inline Mermaid charts rendered as SVGs.
+11. `src/api/ui/messages.py` sends the final formatted `{"type": "done", "message": ...}` payload via SSE, updating `messages.json`. React swaps the raw streamed message with the polished Markdown text, citation superscripts, and any inline Mermaid charts rendered as SVGs.
 
 ### Trace C: Document Export
 1. User clicks "Export as Document" in the chat header.
 2. React calls `POST /api/chats/{id}/export/document`.
-3. `ui.py` gathers all messages for the chat and feeds them to an LLM with a structured prompt requesting: H1 title, executive summary, logical sections, preserved citations, and Mermaid charts where data warrants.
+3. `src/api/ui/messages.py` gathers all messages for the chat and feeds them to an LLM with a structured prompt requesting: H1 title, executive summary, logical sections, preserved citations, and Mermaid charts where data warrants.
 4. The LLM returns a polished Markdown document.
 5. React receives the Markdown, `pdfExport.js` converts it to HTML (with `marked`), renders all Mermaid code blocks as inline SVGs, and opens a hidden iframe with `window.print()`.
 6. The browser's print engine handles pagination, page breaks, and fonts — producing a clean PDF with embedded charts.

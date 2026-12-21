@@ -41,7 +41,7 @@ dependencies = [
     "numpy>=1.26",
 
     # Stage 11: Vector store
-    "qdrant-client>=1.9",
+    "qdrant-client>=1.20",
 
     # Stage 12b: Text-to-SQL retrieval
     "sqlglot>=23.0.0",   # SQL parsing / safety validation
@@ -82,3 +82,7 @@ line-length = 100
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+addopts = "-m 'not live'"
+markers = [
+    "live: end-to-end tests requiring live external API keys and network access",
+]

@@ -273,6 +273,10 @@ class OpenAICompatibleProvider:
             "temperature": temperature,
             "max_tokens": max_tokens,
         }
+        if self._name == "nvidia_nim":
+            # Prevent Nemotron 3.5 thinking models from consuming the entire
+            # output budget on internal reasoning_content and returning empty content.
+            kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
         if response_format:
             kwargs["response_format"] = response_format
         response = await client.chat.completions.create(**kwargs)
@@ -298,6 +302,8 @@ class OpenAICompatibleProvider:
             "max_tokens": max_tokens,
             "stream": True,
         }
+        if self._name == "nvidia_nim":
+            kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
         # Usage is not sent during a stream unless explicitly requested; it then
         # arrives in a final chunk whose `choices` list is empty.
         if usage is not None:
@@ -347,12 +353,15 @@ class OpenAICompatibleProvider:
                 ],
             }
         ]
-        response = await client.chat.completions.create(
-            model=model,
-            messages=messages,
-            temperature=temperature,
-            max_tokens=max_tokens,
-        )
+        kwargs: dict[str, Any] = {
+            "model": model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        if self._name == "nvidia_nim":
+            kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
+        response = await client.chat.completions.create(**kwargs)
         return response.choices[0].message.content or ""
 
 

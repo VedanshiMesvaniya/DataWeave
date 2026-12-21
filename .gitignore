@@ -30,3 +30,11 @@ data/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local AI agent instructions & skills
+.agents/
+AGENTS.md
+skills-lock.json
+
+# Expired / non-working provider keys & retired model notes
+doc/expire/

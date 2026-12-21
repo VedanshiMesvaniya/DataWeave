@@ -17,9 +17,9 @@ from src.core.provider_client import ProviderRouter
 from src.core.query_cache import get_shared_retrieval_cache
 from src.core.rate_limiter import get_shared_rate_limiter
 from src.models.schemas import QueryResult, RetrievedChunk, ThinkingStep
-from src.stages.s10_embeddings import EmbeddingService
-from src.stages.s11_vector_store import QdrantStore
-from src.stages.s12_s13_s14_retrieval import (
+from src.rag.stages.s10_embeddings import EmbeddingService
+from src.rag.stages.s11_vector_store import QdrantStore
+from src.rag.retrieval import (
     Generator,
     Reranker,
     Retriever,
@@ -28,7 +28,7 @@ from src.stages.s12_s13_s14_retrieval import (
     _pick_greeting,
     _source_mode,
 )
-from src.stages.s12b_sql_retrieval import SQLRetriever
+from src.sql.retriever import SQLRetriever
 
 logger = logging.getLogger(__name__)
 
@@ -543,7 +543,7 @@ def _is_document_listing_query(question: str) -> bool:
 
 def _build_document_list_answer() -> str:
     """Build a human-friendly answer from the ingestion registry."""
-    from src.core.ingestion_registry import IngestionRegistry
+    from src.rag.ingestion_registry import IngestionRegistry
     import datetime
 
     registry = IngestionRegistry()
