@@ -55,6 +55,7 @@ dependencies = [
     # Voice input: local, free speech-to-text (no API key). Model weights are
     # downloaded from Hugging Face on first use and cached on disk.
     "faster-whisper>=1.0",
+    "av>=11,<16", # faster-whisper 1.2.x passes metadata_errors= to av.open()
 
     # Utilities
     "rich>=13.0",
