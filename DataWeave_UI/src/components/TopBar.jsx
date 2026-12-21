@@ -1,5 +1,3 @@
-import ThemeSwitch from './ThemeSwitch.jsx'
-
 export default function TopBar() {
   return (
     <header className="top-bar">
@@ -25,7 +23,6 @@ export default function TopBar() {
         </span>
         <span className="top-bar__title">DataWeave</span>
       </div>
-      <ThemeSwitch />
     </header>
   )
 }

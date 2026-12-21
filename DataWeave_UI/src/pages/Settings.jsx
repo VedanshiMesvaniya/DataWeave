@@ -4,13 +4,6 @@ import { useAppStore } from '../store/store.js'
 
 const themeOptions = [
   {
-    id: 'academic-dark',
-    name: 'Midnight',
-    label: 'Focus Dark',
-    mode: 'academic-dark',
-    previewClass: 'theme-preview theme-preview--academic-dark',
-  },
-  {
     id: 'academic-light',
     name: 'Day Light',
     label: 'Clear Light',
@@ -28,7 +21,7 @@ export default function Settings() {
     model: 'Mistral 7B Instruct',
     streamResponses: true,
     autoSync: true,
-    theme: 'academic-dark',
+    theme: 'academic-light',
     provider: 'openrouter',
   }
 
@@ -65,7 +58,7 @@ export default function Settings() {
           <p className="setting-help">Customize UI colors</p>
           <div className="theme-grid">
             {themeOptions.map((theme) => {
-              const active = current.theme === theme.mode
+              const active = true
               return (
                 <button
                   key={theme.id}
