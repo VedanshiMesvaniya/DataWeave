@@ -23,7 +23,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install sqlglot
-        run: pip install sqlglot
+        run: pip install "sqlglot>=30,<31"
 
       - name: Run SQL drift validator
         run: python -m src.sql.safety.drift

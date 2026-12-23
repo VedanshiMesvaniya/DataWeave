@@ -44,7 +44,7 @@ dependencies = [
     "qdrant-client>=1.20",
 
     # Stage 12b: Text-to-SQL retrieval
-    "sqlglot>=23.0.0",   # SQL parsing / safety validation
+    "sqlglot>=30,<31",   # SQL parsing / safety validation
     "aiosqlite>=0.20.0", # async SQLite for the live-data DB
 
     # API server
