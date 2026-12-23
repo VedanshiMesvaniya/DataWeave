@@ -57,42 +57,107 @@ class ColumnRegistry:
         """Extract table → column mappings from the schema text."""
         if self._dialect == "sqlite":
             self._parse_sqlite(text)
-        elif self._dialect == "mysql":
-            self._parse_mysql(text)
         else:
-            logger.warning("ColumnRegistry: unsupported dialect %r", self._dialect)
+            # Handle compact "TABLE name\n  col type" format across MySQL,
+            # PostgreSQL, SQL Server, Oracle, and any future SQL dialect.
+            self._parse_compact_tables(text)
 
-    _CREATE_RE = re.compile(
-        r"CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"
-        r"[`\"']?(\w+)[`\"']?\s*\((.*?)\)(?:\s*;)?",
-        re.IGNORECASE | re.DOTALL,
+    _CREATE_SPLIT_RE = re.compile(
+        r"(?=\bCREATE\s+(?:TEMP(?:ORARY)?\s+)?TABLE\b)",
+        re.IGNORECASE,
     )
     _COL_RE = re.compile(
         r"^\s*[`\"']?(\w+)[`\"']?\s+\w+",
         re.MULTILINE,
     )
 
+    @staticmethod
+    def _split_top_level_commas(body: str) -> list[str]:
+        parts: list[str] = []
+        depth = 0
+        start = 0
+        for idx, ch in enumerate(body):
+            if ch == "(":
+                depth += 1
+            elif ch == ")" and depth > 0:
+                depth -= 1
+            elif ch == "," and depth == 0:
+                parts.append(body[start:idx])
+                start = idx + 1
+        parts.append(body[start:])
+        return parts
+
+    def _parse_sqlite_fallback_block(self, block: str) -> None:
+        header = re.match(
+            r"CREATE\s+(?:TEMP(?:ORARY)?\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"
+            r"[`\"']?(\w+)[`\"']?\s*\(",
+            block,
+            re.IGNORECASE,
+        )
+        if not header:
+            return
+        table = header.group(1)
+        open_idx = header.end() - 1
+        depth = 0
+        close_idx = -1
+        for idx in range(open_idx, len(block)):
+            if block[idx] == "(":
+                depth += 1
+            elif block[idx] == ")":
+                depth -= 1
+                if depth == 0:
+                    close_idx = idx
+                    break
+        if close_idx == -1:
+            return
+        body = block[open_idx + 1 : close_idx]
+        cols: list[str] = []
+        for item in self._split_top_level_commas(body):
+            line = item.strip()
+            if not line or re.match(
+                r"^(PRIMARY\s+KEY|FOREIGN\s+KEY|UNIQUE|CHECK|CONSTRAINT)\b",
+                line,
+                re.IGNORECASE,
+            ):
+                continue
+            col_match = self._COL_RE.match(line)
+            if col_match:
+                cols.append(col_match.group(1))
+        if cols:
+            self._tables[table.lower()] = {c.lower() for c in cols}
+            self._tables_original[table.lower()] = cols
+
     def _parse_sqlite(self, text: str) -> None:
-        """Parse CREATE TABLE statements (SQLite's sqlite_master format)."""
-        for match in self._CREATE_RE.finditer(text):
-            table = match.group(1)
-            body = match.group(2)
-            cols: list[str] = []
-            for line in body.split(","):
-                line = line.strip()
-                # Skip constraints (PRIMARY KEY, FOREIGN KEY, UNIQUE, CHECK)
-                if re.match(
-                    r"^\s*(PRIMARY\s+KEY|FOREIGN\s+KEY|UNIQUE|CHECK|CONSTRAINT)\b",
-                    line,
-                    re.IGNORECASE,
-                ):
+        """Parse CREATE TABLE statements using SQLGlot AST (not a lazy regex).
+
+        Splits semicolon-less sqlite_master dumps per CREATE TABLE statement so
+        SQLGlot parses each table cleanly even with VARCHAR(255), DECIMAL(10,2),
+        and nested CHECK(...) parentheses.
+        """
+        chunks = [c.strip() for c in self._CREATE_SPLIT_RE.split(text) if c.strip()]
+        for chunk in chunks:
+            if not re.match(r"^CREATE\s+(?:TEMP(?:ORARY)?\s+)?TABLE\b", chunk, re.IGNORECASE):
+                continue
+            stmt_sql = chunk.rstrip().rstrip(";")
+            parsed_ast = None
+            try:
+                parsed_ast = sqlglot.parse_one(stmt_sql, read="sqlite")
+            except Exception:
+                parsed_ast = None
+
+            if isinstance(parsed_ast, exp.Create) and isinstance(parsed_ast.this, exp.Schema):
+                table = parsed_ast.this.this.name
+                cols = [
+                    col_def.name
+                    for col_def in parsed_ast.this.expressions
+                    if isinstance(col_def, exp.ColumnDef) and col_def.name
+                ]
+                if table and cols:
+                    self._tables[table.lower()] = {c.lower() for c in cols}
+                    self._tables_original[table.lower()] = cols
                     continue
-                col_match = self._COL_RE.match(line)
-                if col_match:
-                    cols.append(col_match.group(1))
-            if cols:
-                self._tables[table.lower()] = {c.lower() for c in cols}
-                self._tables_original[table.lower()] = cols
+
+            self._parse_sqlite_fallback_block(stmt_sql)
 
     _MYSQL_TABLE_RE = re.compile(
         r"^TABLE\s+(\w+)\s*$",
@@ -100,8 +165,8 @@ class ColumnRegistry:
     )
     _MYSQL_COL_RE = re.compile(r"^\s+(\w+)\s+\w+", re.MULTILINE)
 
-    def _parse_mysql(self, text: str) -> None:
-        """Parse the "TABLE name\\n  col type\\n..." format from format_schema_rows."""
+    def _parse_compact_tables(self, text: str) -> None:
+        """Parse the "TABLE name\\n  col type\\n..." format."""
         blocks = re.split(r"\n(?=TABLE\s)", text)
         for block in blocks:
             table_match = self._MYSQL_TABLE_RE.match(block)
@@ -114,6 +179,8 @@ class ColumnRegistry:
             if cols:
                 self._tables[table.lower()] = {c.lower() for c in cols}
                 self._tables_original[table.lower()] = cols
+
+    _parse_mysql = _parse_compact_tables
 
     # ------------------------------------------------------------------
     # Column validation

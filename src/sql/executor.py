@@ -17,6 +17,7 @@ import aiosqlite
 
 from src.core.config import DATA_DIR, settings
 from src.sql.dialects import get_dialect_profile
+from src.sql.safety.rewrite import enforce_row_limit
 
 logger = logging.getLogger(__name__)
 
@@ -59,35 +60,16 @@ async def run_readonly_query(
         logger.warning(f"Database file not found at {DB_PATH}")
         return []
 
-    import sqlglot
-    from sqlglot import exp
-
     try:
-        # Enforce hard row cap safely via AST
-        tree = sqlglot.parse_one(sql, read=profile.sqlglot_dialect)
-
-        # Only inject LIMIT for SELECT and UNION statements
-        if isinstance(tree, (exp.Select, exp.Union)):
-            existing = tree.args.get("limit")
-            if existing is None:
-                tree.set("limit", exp.Limit(expression=exp.Literal.number(row_cap)))
-            else:
-                try:
-                    # If there's already a limit > row_cap, clamp it down
-                    if int(existing.expression.this) > row_cap:
-                        existing.set("expression", exp.Literal.number(row_cap))
-                except (TypeError, ValueError, AttributeError):
-                    pass
-
-            # Serialize back to string without trailing semicolons
-            sql = tree.sql(dialect=profile.sqlglot_dialect)
+        # Enforce hard row cap safely via AST (covers LIMIT, LIMIT -1, and FETCH).
+        sql = enforce_row_limit(sql, profile.sqlglot_dialect, row_cap)
     except Exception as e:
         logger.error(f"Failed to parse SQL for limit enforcement: {e}")
         raise ValueError(f"Invalid SQL: {e}")
 
     try:
         async with asyncio.timeout(timeout):
-            results = await _execute(engine, sql, params)
+            results = await _execute(engine, sql, params, row_cap)
 
             if len(results) >= row_cap:
                 logger.warning(f"Query results capped at {row_cap} rows to protect context window.")
@@ -102,7 +84,9 @@ async def run_readonly_query(
         raise
 
 
-async def _execute(engine: str, sql: str, params: dict | None) -> list[dict[str, Any]]:
+async def _execute(
+    engine: str, sql: str, params: dict | None, row_cap: int = MAX_ROWS
+) -> list[dict[str, Any]]:
     """Open a read-only connection for the configured engine and run the query.
 
     This is the one place engine-specific connection/driver differences live.
@@ -113,7 +97,7 @@ async def _execute(engine: str, sql: str, params: dict | None) -> list[dict[str,
         async with aiosqlite.connect(db_uri, uri=True) as db:
             db.row_factory = aiosqlite.Row
             async with db.execute(sql, params) as cursor:
-                rows = await cursor.fetchall()
+                rows = await cursor.fetchmany(row_cap)
                 return [dict(row) for row in rows]
 
     elif engine == "mysql":
@@ -136,7 +120,7 @@ async def _execute(engine: str, sql: str, params: dict | None) -> list[dict[str,
         try:
             async with conn.cursor() as cursor:
                 await cursor.execute(sql, params)
-                rows = await cursor.fetchall()
+                rows = await cursor.fetchmany(row_cap)
                 return list(rows)
         finally:
             conn.close()

@@ -57,6 +57,44 @@ def _extract_table_names(sql: str, dialect: str) -> list[str]:
         return []
 
 
+_FORBIDDEN_NODE_TYPES = tuple(
+    cls
+    for name in (
+        "Insert",
+        "Update",
+        "Delete",
+        "Merge",
+        "Create",
+        "Drop",
+        "Alter",
+        "Command",
+        "Transaction",
+        "Commit",
+        "Rollback",
+        "Grant",
+        "Revoke",
+        "Copy",
+        "Pragma",
+        "Set",
+        "Use",
+        "Show",
+        "Describe",
+        "Lock",
+        "Into",
+    )
+    if (cls := getattr(exp, name, None)) is not None
+)
+
+_DEFAULT_SYSTEM_SCHEMAS = frozenset({
+    "mysql",
+    "information_schema",
+    "performance_schema",
+    "sys",
+    "pg_catalog",
+    "pg_toast",
+})
+
+
 def is_safe_read_query(sql: str, sqlglot_dialect: str) -> bool:
     """Parse the AST and confirm it's a single, side-effect-free read SELECT
     or UNION of SELECTs."""
@@ -74,9 +112,26 @@ def is_safe_read_query(sql: str, sqlglot_dialect: str) -> bool:
     if not isinstance(ast, (exp.Select, exp.Union)):
         return False
 
+    # Reject mutating, DDL, command, transaction, lock, and INTO nodes anywhere
+    # in the AST (including inside CTEs, subqueries, and UNION branches).
+    for node in ast.walk():
+        if isinstance(node, _FORBIDDEN_NODE_TYPES):
+            logger.warning("Blocked forbidden AST node %s in SQL: %s", type(node).__name__, sql)
+            return False
+
     for sel_node in ast.find_all(exp.Select):
         if sel_node.args.get("into") is not None:
             logger.warning("Blocked SELECT ... INTO (file/variable write): %s", sql)
+            return False
+        if sel_node.args.get("locks"):
+            logger.warning("Blocked locking SELECT clause in SQL: %s", sql)
+            return False
+
+    # Block reads against known internal system schemas.
+    for table in ast.find_all(exp.Table):
+        schema_name = (table.db or "").lower().strip()
+        if schema_name in _DEFAULT_SYSTEM_SCHEMAS:
+            logger.warning("Blocked system schema '%s' access in SQL: %s", schema_name, sql)
             return False
 
     for anon in ast.find_all(exp.Anonymous):
