@@ -52,18 +52,21 @@ class RetrievalCacheEntry:
 
 
 class RetrievalCache:
-    """Thread-safe, per-chat cache of retrieval (not generation) results."""
+    """Thread-safe, per-(chat_id, db_id) cache of retrieval (not generation) results."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._store: dict[str, dict[str, RetrievalCacheEntry]] = {}
+        self._store: dict[tuple[str, str], dict[str, RetrievalCacheEntry]] = {}
 
-    def get(self, chat_id: str | None, question: str) -> RetrievalCacheEntry | None:
+    def get(
+        self, chat_id: str | None, question: str, *, db_id: str = "default"
+    ) -> RetrievalCacheEntry | None:
         if not chat_id:
             return None
         key = _normalize(question)
+        bucket_key = (chat_id, db_id or "default")
         with self._lock:
-            chat_cache = self._store.get(chat_id)
+            chat_cache = self._store.get(bucket_key)
             if not chat_cache:
                 return None
             entry = chat_cache.get(key)
@@ -79,6 +82,7 @@ class RetrievalCache:
         chat_id: str | None,
         question: str,
         *,
+        db_id: str = "default",
         vector_chunks: list[RetrievedChunk],
         sql_chunks: list[RetrievedChunk],
         sql_infra_error: bool,
@@ -86,8 +90,9 @@ class RetrievalCache:
         if not chat_id:
             return
         key = _normalize(question)
+        bucket_key = (chat_id, db_id or "default")
         with self._lock:
-            chat_cache = self._store.setdefault(chat_id, {})
+            chat_cache = self._store.setdefault(bucket_key, {})
             chat_cache[key] = RetrievalCacheEntry(
                 vector_chunks=vector_chunks,
                 sql_chunks=sql_chunks,
@@ -101,12 +106,22 @@ class RetrievalCache:
                     del chat_cache[oldest_key]
 
     def invalidate_chat(self, chat_id: str) -> None:
-        """Drop cached retrievals for one chat (e.g. it was deleted)."""
+        """Drop cached retrievals for one chat across all databases."""
         with self._lock:
-            self._store.pop(chat_id, None)
+            keys_to_drop = [k for k in self._store if k[0] == chat_id]
+            for k in keys_to_drop:
+                del self._store[k]
+
+    def invalidate_db(self, db_id: str) -> None:
+        """Drop cached retrievals for one database across all chats."""
+        target = db_id or "default"
+        with self._lock:
+            keys_to_drop = [k for k in self._store if k[1] == target]
+            for k in keys_to_drop:
+                del self._store[k]
 
     def invalidate_all(self) -> None:
-        """Drop every cached retrieval across all chats.
+        """Drop every cached retrieval across all chats and databases.
 
         Call this whenever the underlying documents or live database change
         — ingestion, replacement, deletion — since a cache hit would

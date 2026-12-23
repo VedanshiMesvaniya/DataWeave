@@ -15,6 +15,7 @@ from src.core.config import settings
 from src.core.pipeline_metrics import log_event as _log_pipeline_event
 from src.core.provider_client import ProviderRouter
 from src.models.schemas import Chunk, ChunkType, DocumentType, RetrievedChunk
+from src.sql.context import DEFAULT_DB_ID, DatabaseContext, build_default_context
 from src.sql.dialects import get_dialect_profile
 from src.sql.executor import run_readonly_query
 from src.sql.generation import (
@@ -70,10 +71,14 @@ def _build_column_glossary_for_query(query: str) -> str:
 class SQLRetriever:
     """Generates and executes SQL queries for analytical questions."""
 
+    # Backward-compatible class slots synced for DEFAULT_DB_ID.
     _full_schema_cache: str | None = None
     _column_registry: ColumnRegistry | None = None
+    # Per-database caches keyed by db_id.
+    _full_schema_caches: dict[str, str] = {}
+    _column_registries: dict[str, ColumnRegistry] = {}
     _MAX_SCHEMA_CHARS = 30000
-    _result_cache: "OrderedDict[str, tuple[float, list[RetrievedChunk]]]" = OrderedDict()
+    _result_cache: "OrderedDict[tuple[str, str], tuple[float, list[RetrievedChunk]]]" = OrderedDict()
 
     _DANGEROUS_FUNCTIONS = _DANGEROUS_FUNCTIONS
     _OUTPUT_READABILITY_RULES = _OUTPUT_READABILITY_RULES
@@ -84,34 +89,81 @@ class SQLRetriever:
         router: ProviderRouter,
         vector_store: QdrantStore | None = None,
         embedding_service: EmbeddingService | None = None,
+        context: DatabaseContext | None = None,
     ) -> None:
         self._router = router
         self._vector_store = vector_store
         self._embeddings = embedding_service
-        self._dialect = get_dialect_profile(settings.db_engine)
+        self._context = context or build_default_context()
+        self._dialect = self._context.profile
         self._glossary = _load_glossary()
         self._relationships = _load_relationships()
         self.last_infra_error: str | None = None
         self.last_query_status: str | None = None
 
     @classmethod
-    def clear_result_cache(cls) -> None:
-        """Clear cached query results, schema cache, column registry, and sampled values."""
-        cls._result_cache.clear()
-        cls._full_schema_cache = None
-        cls._column_registry = None
-        EntityValueResolver.clear_cache()
+    def clear_result_cache(cls, db_id: str | None = None) -> None:
+        """Clear cached query results, schema cache, column registry, and sampled values.
+
+        When db_id is provided, clears only that database's caches.
+        """
+        if db_id is None:
+            cls._result_cache.clear()
+            cls._full_schema_cache = None
+            cls._column_registry = None
+            cls._full_schema_caches.clear()
+            cls._column_registries.clear()
+            EntityValueResolver.clear_cache()
+            return
+
+        keys_to_drop = [k for k in cls._result_cache if k[0] == db_id]
+        for k in keys_to_drop:
+            cls._result_cache.pop(k, None)
+        cls._full_schema_caches.pop(db_id, None)
+        cls._column_registries.pop(db_id, None)
+        if db_id == DEFAULT_DB_ID:
+            cls._full_schema_cache = None
+            cls._column_registry = None
+        EntityValueResolver.clear_cache(db_id)
+
+    def _get_cached_schema(self) -> str | None:
+        db_id = self._context.db_id
+        if db_id in SQLRetriever._full_schema_caches:
+            return SQLRetriever._full_schema_caches[db_id]
+        if db_id == DEFAULT_DB_ID:
+            return SQLRetriever._full_schema_cache
+        return None
+
+    def _set_cached_schema(self, schema: str) -> None:
+        db_id = self._context.db_id
+        SQLRetriever._full_schema_caches[db_id] = schema
+        if db_id == DEFAULT_DB_ID:
+            SQLRetriever._full_schema_cache = schema
+
+    def _get_column_registry(self) -> ColumnRegistry | None:
+        db_id = self._context.db_id
+        if db_id in SQLRetriever._column_registries:
+            return SQLRetriever._column_registries[db_id]
+        if db_id == DEFAULT_DB_ID:
+            return SQLRetriever._column_registry
+        return None
+
+    def _set_column_registry(self, registry: ColumnRegistry) -> None:
+        db_id = self._context.db_id
+        SQLRetriever._column_registries[db_id] = registry
+        if db_id == DEFAULT_DB_ID:
+            SQLRetriever._column_registry = registry
 
     async def retrieve(self, query: str) -> list[RetrievedChunk]:
         """Convert NL to SQL, execute, and return formatted results (with retry)."""
         self.last_infra_error = None
         self.last_query_status = None
-        cache_key = query.strip().lower()
+        cache_key = (self._context.db_id, query.strip().lower())
         cached = SQLRetriever._result_cache.get(cache_key)
         if cached is not None:
             cached_at, cached_chunks = cached
             if time.monotonic() - cached_at < settings.sql_result_cache_ttl_seconds:
-                logger.info("SQL result cache hit for query: %s", query)
+                logger.info("SQL result cache hit for db=%s query: %s", self._context.db_id, query)
                 SQLRetriever._result_cache.move_to_end(cache_key)
                 self.last_query_status = "success"
                 return [c.model_copy(deep=True) for c in cached_chunks]
@@ -130,9 +182,10 @@ class SQLRetriever:
         schema = await self._get_schema(query)
         if not schema:
             self.last_query_status = "not_applicable"
-            _log_pipeline_event("sql_schema_empty", {}, query=query)
+            _log_pipeline_event("sql_schema_empty", {"db_id": self._context.db_id}, query=query)
             return []
 
+        registry = self._get_column_registry()
         last_error = None
         for attempt in range(3):
             sql = await self._generate_sql(query, schema, last_error)
@@ -141,8 +194,8 @@ class SQLRetriever:
                 return []
 
             try:
-                if SQLRetriever._column_registry:
-                    validation = SQLRetriever._column_registry.validate_columns(sql)
+                if registry:
+                    validation = registry.validate_columns(sql)
                     if not validation.is_valid:
                         logger.warning("Column validation failed: %s", validation.errors)
                         _log_pipeline_event(
@@ -158,7 +211,7 @@ class SQLRetriever:
                         continue
 
                     if attempt == 0:
-                        alias_warnings = self._column_registry.validate_aliases(sql, query)
+                        alias_warnings = registry.validate_aliases(sql, query)
                         if alias_warnings:
                             logger.warning("Alias validation: %s", alias_warnings)
                             _log_pipeline_event(
@@ -173,7 +226,7 @@ class SQLRetriever:
                     _log_pipeline_event("unsafe_sql_blocked", {"sql": sql}, query=query)
                     raise UnsafeQueryError(f"Unsafe or unparseable SQL generated: {sql}")
 
-                rows = await run_readonly_query(sql)
+                rows = await self._context.run(sql)
 
                 if _is_aggregate_over_zero_rows(sql, rows, self._dialect.sqlglot_dialect):
                     rows = []
@@ -214,6 +267,7 @@ class SQLRetriever:
                         "row_count": len(rows),
                         "tables": tables,
                         "attempt": attempt + 1,
+                        "db_id": self._context.db_id,
                     },
                     query=query,
                 )
@@ -240,42 +294,46 @@ class SQLRetriever:
 
     async def _fetch_full_schema(self) -> str:
         """Fetch the full, un-truncated DB schema to initialize the ColumnRegistry."""
-        if SQLRetriever._full_schema_cache is not None:
-            return SQLRetriever._full_schema_cache
+        cached_schema = self._get_cached_schema()
+        if cached_schema is not None:
+            return cached_schema
 
         try:
-            rows = await run_readonly_query(
-                self._dialect.schema_query,
-                max_rows=20000,
-                timeout_seconds=settings.db_schema_timeout_seconds,
-            )
-            schema = format_schema_rows(self._dialect, rows)
-
-            if self._dialect.key == "mysql" and self._dialect.fk_query:
-                fk_rows = await run_readonly_query(
-                    self._dialect.fk_query,
+            if self._context.schema_fetcher is not None:
+                full_schema = await self._context.schema_fetcher()
+            else:
+                rows = await self._context.run(
+                    self._dialect.schema_query,
                     max_rows=20000,
                     timeout_seconds=settings.db_schema_timeout_seconds,
                 )
-            elif self._dialect.key == "sqlite":
-                fk_rows = await fetch_sqlite_foreign_keys()
-            else:
-                fk_rows = []
+                schema = format_schema_rows(self._dialect, rows)
 
-            fk_text = format_fk_rows(fk_rows)
-            full_schema = schema + ("\n\n" + fk_text if fk_text else "")
+                if self._dialect.key == "mysql" and self._dialect.fk_query:
+                    fk_rows = await self._context.run(
+                        self._dialect.fk_query,
+                        max_rows=20000,
+                        timeout_seconds=settings.db_schema_timeout_seconds,
+                    )
+                elif self._dialect.key == "sqlite":
+                    fk_rows = await fetch_sqlite_foreign_keys(run_query=self._context.run)
+                else:
+                    fk_rows = []
 
-            SQLRetriever._full_schema_cache = full_schema
+                fk_text = format_fk_rows(fk_rows)
+                full_schema = schema + ("\n\n" + fk_text if fk_text else "")
+
+            self._set_cached_schema(full_schema)
             try:
-                SQLRetriever._column_registry = ColumnRegistry(
-                    full_schema, self._dialect.sqlglot_dialect
+                self._set_column_registry(
+                    ColumnRegistry(full_schema, self._dialect.sqlglot_dialect)
                 )
             except Exception as reg_err:
                 logger.warning("Failed to build column registry: %s", reg_err)
 
             return full_schema
         except Exception as e:
-            logger.error("Failed to fetch full schema: %s", e)
+            logger.error("Failed to fetch full schema for db=%s: %s", self._context.db_id, e)
             return ""
 
     async def _get_schema(self, query: str) -> str:
@@ -300,9 +358,12 @@ class SQLRetriever:
             schema=schema,
             dialect=self._dialect,
             relationships=self._relationships,
-            column_registry=SQLRetriever._column_registry,
+            column_registry=self._get_column_registry(),
             last_error=last_error,
             output_readability_rules=self._OUTPUT_READABILITY_RULES,
+            db_id=self._context.db_id,
+            run_query=self._context.run,
+            allow_value_sampling=self._context.policy.allow_value_sampling,
         )
         if infra_error is not None:
             self.last_infra_error = infra_error

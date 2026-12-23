@@ -28,6 +28,7 @@ from src.rag.retrieval import (
     _pick_greeting,
     _source_mode,
 )
+from src.sql.context import DEFAULT_DB_ID, DatabaseContext
 from src.sql.retriever import SQLRetriever
 
 logger = logging.getLogger(__name__)
@@ -78,6 +79,7 @@ class QueryPipeline:
         embedding_service: EmbeddingService | None = None,
         vector_store: QdrantStore | None = None,
         preferred_provider: str | None = None,
+        db_context: DatabaseContext | None = None,
     ) -> None:
         # Shared process-wide limiter so embedding/rerank quota (Jina) and 429
         # backoff span requests, exactly like the LLM providers.
@@ -88,7 +90,11 @@ class QueryPipeline:
         self._embeddings = embedding_service or EmbeddingService(self._rate_limiter)
         self._store = vector_store or QdrantStore(embedding_service=self._embeddings)
         self._retriever = Retriever(self._store, self._embeddings)
-        self._sql_retriever = SQLRetriever(self._router, self._store, self._embeddings)
+        self._db_context = db_context
+        self._db_id = db_context.db_id if db_context is not None else DEFAULT_DB_ID
+        self._sql_retriever = SQLRetriever(
+            self._router, self._store, self._embeddings, context=db_context
+        )
         self._reranker = Reranker(self._rate_limiter)
         self._generator = Generator(self._router)
         self._retrieval_cache = get_shared_retrieval_cache()
@@ -111,7 +117,7 @@ class QueryPipeline:
         """
         cache_key_ok = not filters
         if cache_key_ok:
-            cached = self._retrieval_cache.get(chat_id, search_query)
+            cached = self._retrieval_cache.get(chat_id, search_query, db_id=self._db_id)
             if cached is not None:
                 logger.info("Retrieval cache hit for chat %s — skipping fetch", chat_id)
                 return cached.vector_chunks, cached.sql_chunks, cached.sql_infra_error
@@ -142,6 +148,7 @@ class QueryPipeline:
             self._retrieval_cache.set(
                 chat_id,
                 search_query,
+                db_id=self._db_id,
                 vector_chunks=vector_chunks,
                 sql_chunks=sql_chunks,
                 sql_infra_error=sql_infra_error,
@@ -354,7 +361,11 @@ class QueryPipeline:
         yield _think("Understanding the question", "checking live database and documents in parallel")
 
         cache_key_ok = not filters
-        cached = self._retrieval_cache.get(chat_id, search_query) if cache_key_ok else None
+        cached = (
+            self._retrieval_cache.get(chat_id, search_query, db_id=self._db_id)
+            if cache_key_ok
+            else None
+        )
 
         if cached is not None:
             logger.info("Retrieval cache hit for chat %s — skipping fetch", chat_id)
@@ -405,6 +416,7 @@ class QueryPipeline:
                 self._retrieval_cache.set(
                     chat_id,
                     search_query,
+                    db_id=self._db_id,
                     vector_chunks=vector_chunks,
                     sql_chunks=sql_chunks,
                     sql_infra_error=sql_infra_error,

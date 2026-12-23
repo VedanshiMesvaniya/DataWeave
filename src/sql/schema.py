@@ -46,15 +46,17 @@ def format_fk_rows(rows: list[dict]) -> str:
     return "Foreign Keys:\n" + "\n".join(lines)
 
 
-async def fetch_sqlite_foreign_keys() -> list[dict]:
-    tables = await run_readonly_query(
+async def fetch_sqlite_foreign_keys(run_query=None) -> list[dict]:
+    """Fetch foreign-key relationships from SQLite via PRAGMA foreign_key_list."""
+    runner = run_query or run_readonly_query
+    tables = await runner(
         "SELECT name FROM sqlite_master WHERE type='table' AND name != 'sqlite_sequence';"
     )
     fks = []
     for row in tables:
         table = row["name"]
         escaped_table = table.replace('"', '""')
-        cols = await run_readonly_query(f'PRAGMA foreign_key_list("{escaped_table}");')
+        cols = await runner(f'PRAGMA foreign_key_list("{escaped_table}");')
         for c in cols:
             fks.append({
                 "table_name": table,

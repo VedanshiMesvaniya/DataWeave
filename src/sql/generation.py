@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+from typing import Any, Awaitable, Callable
 
 from src.core.pipeline_metrics import log_event as _log_pipeline_event
 from src.core.provider_client import ProviderRouter
@@ -62,6 +63,9 @@ async def build_sql_system_prompt(
     column_registry: ColumnRegistry | None,
     last_error: str | None = None,
     output_readability_rules: str = _OUTPUT_READABILITY_RULES,
+    db_id: str = "default",
+    run_query: Callable[..., Awaitable[list[dict[str, Any]]]] | None = None,
+    allow_value_sampling: bool = True,
 ) -> str:
     """Assemble the NL2SQL system prompt with schema, links, glossaries, and matched values."""
     system_prompt = f"""You are a {dialect.name} expert. 
@@ -109,16 +113,23 @@ Schema:
             f"{dialect.date_functions}"
         )
 
-    resolver = EntityValueResolver(column_registry, dialect)
-    matched_values = await resolver.resolve(query)
-    if matched_values:
-        system_prompt += (
-            "\n\nReal data values matching this question (these are the "
-            "EXACT values that exist in the database right now for the "
-            "name/category/status the user mentioned — match on these, "
-            "do not invent or reformat your own version of them):\n"
-            f"{matched_values}"
+    if allow_value_sampling:
+        resolver = EntityValueResolver(
+            column_registry,
+            dialect,
+            db_id=db_id,
+            run_query=run_query,
+            allow_sampling=allow_value_sampling,
         )
+        matched_values = await resolver.resolve(query)
+        if matched_values:
+            system_prompt += (
+                "\n\nReal data values matching this question (these are the "
+                "EXACT values that exist in the database right now for the "
+                "name/category/status the user mentioned — match on these, "
+                "do not invent or reformat your own version of them):\n"
+                f"{matched_values}"
+            )
 
     if last_error:
         system_prompt += (
@@ -139,6 +150,9 @@ async def generate_sql(
     column_registry: ColumnRegistry | None,
     last_error: str | None = None,
     output_readability_rules: str = _OUTPUT_READABILITY_RULES,
+    db_id: str = "default",
+    run_query: Callable[..., Awaitable[list[dict[str, Any]]]] | None = None,
+    allow_value_sampling: bool = True,
 ) -> tuple[str, str | None]:
     """Prompt the reasoning LLM to generate SQL. Returns (sql, infra_error)."""
     system_prompt = await build_sql_system_prompt(
@@ -149,6 +163,9 @@ async def generate_sql(
         column_registry=column_registry,
         last_error=last_error,
         output_readability_rules=output_readability_rules,
+        db_id=db_id,
+        run_query=run_query,
+        allow_value_sampling=allow_value_sampling,
     )
 
     try:
