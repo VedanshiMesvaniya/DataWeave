@@ -25,6 +25,7 @@ from src.sql.generation import (
     _SQL_START_RE,
     _unwrap_sql,
     generate_sql,
+    readability_rules_for,
 )
 from src.sql.grounding.glossary import (
     _GLOSSARY_STOPWORDS,
@@ -37,6 +38,7 @@ from src.sql.grounding.glossary import (
     _load_glossary_lines,
     _load_relationships,
     _term_matches_query,
+    clear_knowledge_cache,
 )
 from src.sql.grounding.values import EntityValueResolver
 from src.sql.safety.columns import ColumnRegistry
@@ -96,8 +98,14 @@ class SQLRetriever:
         self._embeddings = embedding_service
         self._context = context or build_default_context()
         self._dialect = self._context.profile
-        self._glossary = _load_glossary()
-        self._relationships = _load_relationships()
+        self._glossary = _load_glossary(
+            db_id=self._context.db_id,
+            knowledge_dir=self._context.knowledge_dir,
+        )
+        self._relationships = _load_relationships(
+            db_id=self._context.db_id,
+            knowledge_dir=self._context.knowledge_dir,
+        )
         self.last_infra_error: str | None = None
         self.last_query_status: str | None = None
 
@@ -114,6 +122,7 @@ class SQLRetriever:
             cls._full_schema_caches.clear()
             cls._column_registries.clear()
             EntityValueResolver.clear_cache()
+            clear_knowledge_cache()
             return
 
         keys_to_drop = [k for k in cls._result_cache if k[0] == db_id]
@@ -125,6 +134,7 @@ class SQLRetriever:
             cls._full_schema_cache = None
             cls._column_registry = None
         EntityValueResolver.clear_cache(db_id)
+        clear_knowledge_cache(db_id)
 
     def _get_cached_schema(self) -> str | None:
         db_id = self._context.db_id
@@ -352,6 +362,9 @@ class SQLRetriever:
         self, query: str, schema: str, last_error: str | None = None
     ) -> str:
         """Prompt the reasoning LLM to generate SQL."""
+        rules = readability_rules_for(
+            include_erp_rules=self._context.policy.include_erp_rules
+        )
         sql, infra_error = await generate_sql(
             router=self._router,
             query=query,
@@ -360,8 +373,10 @@ class SQLRetriever:
             relationships=self._relationships,
             column_registry=self._get_column_registry(),
             last_error=last_error,
-            output_readability_rules=self._OUTPUT_READABILITY_RULES,
+            output_readability_rules=rules,
             db_id=self._context.db_id,
+            knowledge_dir=self._context.knowledge_dir,
+            include_erp_rules=self._context.policy.include_erp_rules,
             run_query=self._context.run,
             allow_value_sampling=self._context.policy.allow_value_sampling,
         )

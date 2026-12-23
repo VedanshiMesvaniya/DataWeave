@@ -1,17 +1,21 @@
-"""Business glossary, column glossary, and table relationship loaders."""
+"""Business glossary, column glossary, and table relationship loaders (per-DB)."""
 
 from __future__ import annotations
 
-import functools
 import json
 import logging
 import re
+from pathlib import Path
+from typing import Any
 
 from src.core.config import CONFIG_DIR
 from src.core.pipeline_metrics import log_event as _log_pipeline_event
 from src.sql.safety.columns import ColumnRegistry
 
 logger = logging.getLogger(__name__)
+
+_DEFAULT_DB_ID = "default"
+_UNSET: Any = object()
 
 _SIMPLE_TABLE_COLUMN_RE = re.compile(r"^([A-Za-z_]\w*)\.([A-Za-z_]\w*)$")
 
@@ -20,59 +24,118 @@ _GLOSSARY_STOPWORDS = frozenset({
     "was", "were", "be", "by", "as", "at", "no", "not", "with", "from", "id",
 })
 
+_relationships_cache: dict[tuple[str, str], str] = {}
+_glossary_lines_cache: dict[tuple[str, str], tuple[str, ...]] = {}
+_column_glossary_cache: dict[tuple[str, str], dict] = {}
 
-@functools.lru_cache(maxsize=1)
-def _load_relationships() -> str:
-    """Load the inferred join map from disk, cached for process lifetime."""
-    path = CONFIG_DIR / "sql_relationships.json"
+
+def _resolve_knowledge_dir(db_id: str, knowledge_dir: Any) -> Path | None:
+    if knowledge_dir is _UNSET:
+        return CONFIG_DIR if db_id == _DEFAULT_DB_ID else None
+    if knowledge_dir is None:
+        return None
+    return Path(knowledge_dir)
+
+
+def _cache_key(db_id: str, kdir: Path | None) -> tuple[str, str]:
+    return (db_id or _DEFAULT_DB_ID, str(kdir) if kdir is not None else "")
+
+
+def clear_knowledge_cache(db_id: str | None = None) -> None:
+    """Drop cached glossary/relationship entries for one DB, or all when None."""
+    if db_id is None:
+        _relationships_cache.clear()
+        _glossary_lines_cache.clear()
+        _column_glossary_cache.clear()
+        return
+    target = db_id or _DEFAULT_DB_ID
+    for store in (_relationships_cache, _glossary_lines_cache, _column_glossary_cache):
+        for key in [k for k in store if k[0] == target]:
+            del store[key]
+
+
+def _load_relationships(
+    db_id: str = _DEFAULT_DB_ID,
+    knowledge_dir: Any = _UNSET,
+) -> str:
+    """Load the inferred join map from disk for one DB, cached by (db_id, dir)."""
+    kdir = _resolve_knowledge_dir(db_id, knowledge_dir)
+    if kdir is None:
+        return ""
+    ck = _cache_key(db_id, kdir)
+    if ck in _relationships_cache:
+        return _relationships_cache[ck]
+
+    path = kdir / "sql_relationships.json"
+    result = ""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         rels = data.get("relationships") if isinstance(data, dict) else data
-        if not rels:
-            return ""
-        grouped: dict[str, list[str]] = {}
-        for r in rels:
-            frm, fcol = r.get("from_table"), r.get("from_column")
-            to, tcol = r.get("to_table"), r.get("to_column")
-            if not all((frm, fcol, to, tcol)):
-                continue
-            grouped.setdefault(frm, []).append(f"{fcol}->{to}.{tcol}")
-        return "\n".join(
-            f"- {table}: {', '.join(edges)}" for table, edges in sorted(grouped.items())
-        )
+        if rels:
+            grouped: dict[str, list[str]] = {}
+            for r in rels:
+                frm, fcol = r.get("from_table"), r.get("from_column")
+                to, tcol = r.get("to_table"), r.get("to_column")
+                if not all((frm, fcol, to, tcol)):
+                    continue
+                grouped.setdefault(frm, []).append(f"{fcol}->{to}.{tcol}")
+            result = "\n".join(
+                f"- {table}: {', '.join(edges)}" for table, edges in sorted(grouped.items())
+            )
     except (FileNotFoundError, json.JSONDecodeError, OSError, TypeError, ValueError):
-        return ""
+        result = ""
+    _relationships_cache[ck] = result
+    return result
 
 
-@functools.lru_cache(maxsize=1)
-def _load_glossary_lines() -> tuple[str, ...]:
-    """Load SQL glossary lines from disk, cached for process lifetime."""
-    path = CONFIG_DIR / "sql_glossary.json"
+_load_relationships.cache_clear = _relationships_cache.clear  # type: ignore[attr-defined]
+
+
+def _load_glossary_lines(
+    db_id: str = _DEFAULT_DB_ID,
+    knowledge_dir: Any = _UNSET,
+) -> tuple[str, ...]:
+    """Load SQL glossary lines from disk for one DB, cached by (db_id, dir)."""
+    kdir = _resolve_knowledge_dir(db_id, knowledge_dir)
+    if kdir is None:
+        return ()
+    ck = _cache_key(db_id, kdir)
+    if ck in _glossary_lines_cache:
+        return _glossary_lines_cache[ck]
+
+    path = kdir / "sql_glossary.json"
+    result: tuple[str, ...] = ()
     try:
         groups = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(groups, dict) or not groups:
-            return ()
+        if isinstance(groups, dict) and groups:
+            lines: list[str] = []
+            for concept, syns in groups.items():
+                if isinstance(syns, str):
+                    synonym_text = syns
+                elif isinstance(syns, list):
+                    synonym_text = ", ".join(str(item) for item in syns if str(item).strip())
+                else:
+                    synonym_text = str(syns)
 
-        lines: list[str] = []
-        for concept, syns in groups.items():
-            if isinstance(syns, str):
-                synonym_text = syns
-            elif isinstance(syns, list):
-                synonym_text = ", ".join(str(item) for item in syns if str(item).strip())
-            else:
-                synonym_text = str(syns)
-
-            synonym_text = synonym_text.strip()
-            if synonym_text:
-                lines.append(f"- {concept}: {synonym_text}")
-        return tuple(lines)
+                synonym_text = synonym_text.strip()
+                if synonym_text:
+                    lines.append(f"- {concept}: {synonym_text}")
+            result = tuple(lines)
     except (FileNotFoundError, json.JSONDecodeError, OSError, TypeError, ValueError):
-        return ()
+        result = ()
+    _glossary_lines_cache[ck] = result
+    return result
 
 
-def _load_glossary() -> str:
+_load_glossary_lines.cache_clear = _glossary_lines_cache.clear  # type: ignore[attr-defined]
+
+
+def _load_glossary(
+    db_id: str = _DEFAULT_DB_ID,
+    knowledge_dir: Any = _UNSET,
+) -> str:
     """Full business-term glossary as one text block (all concepts)."""
-    return "\n".join(_load_glossary_lines())
+    return "\n".join(_load_glossary_lines(db_id=db_id, knowledge_dir=knowledge_dir))
 
 
 def _glossary_meaningful_words(text: str) -> set[str]:
@@ -95,9 +158,14 @@ def _term_matches_query(term_lower: str, query_lower: str, query_words: set[str]
     return False
 
 
-def _build_business_glossary_for_query(query: str) -> str:
+def _build_business_glossary_for_query(
+    query: str,
+    *,
+    db_id: str = _DEFAULT_DB_ID,
+    knowledge_dir: Any = _UNSET,
+) -> str:
     """Filter the business-term glossary to concepts relevant to the query."""
-    lines = _load_glossary_lines()
+    lines = _load_glossary_lines(db_id=db_id, knowledge_dir=knowledge_dir)
     if not lines:
         return ""
 
@@ -120,25 +188,42 @@ def _build_business_glossary_for_query(query: str) -> str:
     return "\n".join(matched)
 
 
-@functools.lru_cache(maxsize=1)
-def _get_raw_column_glossary() -> dict:
-    """Load column-mapped glossary dict from disk."""
-    path = CONFIG_DIR / "sql_column_glossary.json"
+def _get_raw_column_glossary(
+    db_id: str = _DEFAULT_DB_ID,
+    knowledge_dir: Any = _UNSET,
+) -> dict:
+    """Load column-mapped glossary dict from disk for one DB."""
+    kdir = _resolve_knowledge_dir(db_id, knowledge_dir)
+    if kdir is None:
+        return {}
+    ck = _cache_key(db_id, kdir)
+    if ck in _column_glossary_cache:
+        return _column_glossary_cache[ck]
+
+    path = kdir / "sql_column_glossary.json"
+    result: dict = {}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(data, dict):
-            return {}
-        return data
+        if isinstance(data, dict):
+            result = data
     except Exception:
-        return {}
+        result = {}
+    _column_glossary_cache[ck] = result
+    return result
+
+
+_get_raw_column_glossary.cache_clear = _column_glossary_cache.clear  # type: ignore[attr-defined]
 
 
 def _build_column_glossary_for_query(
     query: str,
     registry: ColumnRegistry | None = None,
+    *,
+    db_id: str = _DEFAULT_DB_ID,
+    knowledge_dir: Any = _UNSET,
 ) -> str:
     """Filter the column glossary to terms relevant to the query and live schema."""
-    data = _get_raw_column_glossary()
+    data = _get_raw_column_glossary(db_id=db_id, knowledge_dir=knowledge_dir)
     if not data:
         return ""
 
