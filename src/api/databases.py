@@ -147,13 +147,16 @@ async def remove_database(db_id: str) -> dict[str, Any]:
     SQLRetriever.clear_result_cache(db_id)
     get_shared_retrieval_cache().invalidate_db(db_id)
 
-    try:
-        from src.rag.stages.s11_vector_store import QdrantStore
+    from src.core.config import settings
 
-        store = QdrantStore()
-        await store.delete_document(schema_document_id_for(db_id))
-    except Exception as exc:
-        logger.warning("Could not delete Qdrant schema vectors for %s: %s", db_id, exc)
+    if settings.qdrant_url and settings.qdrant_api_key:
+        try:
+            from src.rag.stages.s11_vector_store import QdrantStore
+
+            store = QdrantStore()
+            await store.delete_document(schema_document_id_for(db_id))
+        except Exception as exc:
+            logger.warning("Could not delete Qdrant schema vectors for %s: %s", db_id, exc)
 
     return {"status": "deleted", "db_id": db_id}
 

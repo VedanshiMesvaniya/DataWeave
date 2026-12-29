@@ -5,10 +5,14 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel
 
+from src.api.security import require_admin_token
 from src.pipeline.query import QueryPipeline
+from src.sql.context import DEFAULT_DB_ID
+from src.sql.registry import DatabaseNotFoundError, RegistryError, build_saved_context
+from src.sql.secrets import SecretKeyError
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -21,6 +25,8 @@ class QueryRequest(BaseModel):
     top_k: int = 30
     rerank_top_k: int = 6
     filters: dict[str, Any] | None = None
+    db_id: str | None = None
+    """Optional saved database ID. Omit (or pass ``"default"``) for the .env DB."""
     """Optional metadata filters to constrain retrieval.
 
     Supported keys:
@@ -37,7 +43,10 @@ class QueryRequest(BaseModel):
 
 
 @router.post("/query")
-async def query_documents(request: QueryRequest) -> dict:
+async def query_documents(
+    request: QueryRequest,
+    x_admin_token: str | None = Header(default=None, alias="X-Admin-Token"),
+) -> dict:
     """Query ingested documents using the RAG pipeline.
 
     Supports optional metadata filtering via the ``filters`` field to
@@ -46,8 +55,21 @@ async def query_documents(request: QueryRequest) -> dict:
     if not request.question.strip():
         raise HTTPException(status_code=400, detail="Question cannot be empty")
 
+    db_context = None
+    requested_db_id = (request.db_id or "").strip()
+    if requested_db_id and requested_db_id != DEFAULT_DB_ID:
+        require_admin_token(x_admin_token)
+        try:
+            db_context = build_saved_context(requested_db_id)
+        except DatabaseNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except SecretKeyError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except RegistryError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     try:
-        pipeline = QueryPipeline()
+        pipeline = QueryPipeline(db_context=db_context)
         result = await pipeline.query(request.question, filters=request.filters)
         return {
             "status": "success",

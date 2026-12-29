@@ -5,10 +5,15 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from fastapi import HTTPException
 from pydantic import BaseModel
 
+from src.api.security import require_admin_token
 from src.core.config import settings
 from src.core.state import state_manager
+from src.sql.context import DEFAULT_DB_ID, DatabaseContext
+from src.sql.registry import DatabaseNotFoundError, RegistryError, build_saved_context
+from src.sql.secrets import SecretKeyError
 
 # Human-readable labels + display order for the provider picker. OpenRouter
 # leads because it's the default soft pin.
@@ -104,8 +109,35 @@ def _doc_view(entry: dict[str, Any], version_count: int = 1) -> dict[str, Any]:
     }
 
 
+def _resolve_db_context(
+    requested_db_id: str | None,
+    x_admin_token: str | None,
+    *,
+    chat_db_id: str | None = None,
+) -> DatabaseContext | None:
+    """Resolve db_id for chat/message endpoints.
+
+    Missing or 'default' returns None (uses the .env default context).
+    Any non-default db_id requires X-Admin-Token and raises 404 if unknown.
+    """
+    raw = requested_db_id if requested_db_id is not None else chat_db_id
+    db_id = (raw or "").strip()
+    if not db_id or db_id == DEFAULT_DB_ID:
+        return None
+    require_admin_token(x_admin_token)
+    try:
+        return build_saved_context(db_id)
+    except DatabaseNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except SecretKeyError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except RegistryError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 class ChatCreate(BaseModel):
     title: str = "New Chat"
+    db_id: str | None = None
 
 
 class ChatUpdate(BaseModel):
@@ -115,6 +147,7 @@ class ChatUpdate(BaseModel):
 class SendMessage(BaseModel):
     message: str
     provider: str | None = None
+    db_id: str | None = None
 
 
 class MessageFeedback(BaseModel):

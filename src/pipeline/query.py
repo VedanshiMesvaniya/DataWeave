@@ -70,6 +70,16 @@ def _pin_sql_result_chunks(
     return pinned + remainder
 
 
+def _sql_error_message(db_id: str, sql_infra_error: str | bool | None) -> str:
+    if (
+        db_id != DEFAULT_DB_ID
+        and isinstance(sql_infra_error, str)
+        and "All providers exhausted" not in sql_infra_error
+    ):
+        return f"I couldn't query database '{db_id}': {sql_infra_error}"
+    return _SQL_UNAVAILABLE_MSG
+
+
 class QueryPipeline:
     """Orchestrates the query flow: retrieve → rerank → generate."""
 
@@ -223,7 +233,7 @@ class QueryPipeline:
             if sql_infra_error:
                 return QueryResult(
                     query=question,
-                    answer=_SQL_UNAVAILABLE_MSG,
+                    answer=_sql_error_message(self._db_id, sql_infra_error),
                     model_used="none",
                     reasoning_task="sql_unavailable",
                 )
@@ -259,7 +269,7 @@ class QueryPipeline:
         if not reranked and sql_infra_error:
             return QueryResult(
                 query=question,
-                answer=_SQL_UNAVAILABLE_MSG,
+                answer=_sql_error_message(self._db_id, sql_infra_error),
                 model_used="none",
                 reasoning_task="sql_unavailable",
             )
@@ -424,10 +434,11 @@ class QueryPipeline:
 
         if not vector_chunks and not sql_chunks:
             if sql_infra_error:
-                yield _SQL_UNAVAILABLE_MSG
+                err_msg = _sql_error_message(self._db_id, sql_infra_error)
+                yield err_msg
                 yield QueryResult(
                     query=question,
-                    answer=_SQL_UNAVAILABLE_MSG,
+                    answer=err_msg,
                     model_used="none",
                     reasoning_task="sql_unavailable",
                     thinking=thinking,
@@ -458,10 +469,11 @@ class QueryPipeline:
         # its models were unreachable — tell the user that, don't imply the data
         # is missing.
         if not reranked and sql_infra_error:
-            yield _SQL_UNAVAILABLE_MSG
+            err_msg = _sql_error_message(self._db_id, sql_infra_error)
+            yield err_msg
             yield QueryResult(
                 query=question,
-                answer=_SQL_UNAVAILABLE_MSG,
+                answer=err_msg,
                 model_used="none",
                 reasoning_task="sql_unavailable",
                 thinking=thinking,

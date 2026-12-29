@@ -445,15 +445,33 @@
         "summary": "Query Documents",
         "description": "Query ingested documents using the RAG pipeline.\n\nSupports optional metadata filtering via the ``filters`` field to\nconstrain retrieval to specific document types, files, or page ranges.",
         "operationId": "query_documents_api_query_post",
+        "parameters": [
+          {
+            "name": "X-Admin-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Token"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/QueryRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -461,8 +479,8 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Query Documents Api Query Post"
                 }
               }
@@ -513,11 +531,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  },
                   "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
                   "title": "Response Get Chats Api Chats Get"
                 }
               }
@@ -529,15 +547,33 @@
         "summary": "Create Chat",
         "description": "Create a new chat.",
         "operationId": "create_chat_api_chats_post",
+        "parameters": [
+          {
+            "name": "X-Admin-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Token"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ChatCreate"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -545,8 +581,8 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Create Chat Api Chats Post"
                 }
               }
@@ -716,6 +752,22 @@
               "type": "string",
               "title": "Chat Id"
             }
+          },
+          {
+            "name": "X-Admin-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Token"
+            }
           }
         ],
         "requestBody": {
@@ -767,6 +819,22 @@
             "schema": {
               "type": "string",
               "title": "Chat Id"
+            }
+          },
+          {
+            "name": "X-Admin-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Token"
             }
           }
         ],
@@ -1823,6 +1891,17 @@
           "type": "string",
           "title": "Title",
           "default": "New Chat"
+        },
+        "db_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Db Id"
         }
       },
       "type": "object",
@@ -2021,6 +2100,17 @@
             }
           ],
           "title": "Filters"
+        },
+        "db_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Db Id"
         }
       },
       "type": "object",
@@ -2046,6 +2136,17 @@
             }
           ],
           "title": "Provider"
+        },
+        "db_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Db Id"
         }
       },
       "type": "object",

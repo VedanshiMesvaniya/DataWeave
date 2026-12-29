@@ -9,7 +9,7 @@ import re
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import StreamingResponse
 
 from src.api.ui.common import (
@@ -20,6 +20,7 @@ from src.api.ui.common import (
     SendMessage,
     _clean_title,
     _fallback_title,
+    _resolve_db_context,
     _resolve_provider,
 )
 from src.core.pipeline_metrics import log_event as _log_pipeline_event
@@ -38,9 +39,25 @@ async def get_messages(chat_id: str) -> list[dict[str, Any]]:
     return state_manager.get_messages(chat_id)
 
 
+def _chat_db_id(chat_id: str) -> str | None:
+    for chat in state_manager.get_chats():
+        if chat.get("id") == chat_id:
+            return chat.get("db_id")
+    return None
+
+
 @router.post("/chats/{chat_id}/messages")
-async def send_message(chat_id: str, msg: SendMessage) -> dict[str, Any]:
+async def send_message(
+    chat_id: str,
+    msg: SendMessage,
+    x_admin_token: str | None = Header(default=None, alias="X-Admin-Token"),
+) -> dict[str, Any]:
     """Send a message to a chat, process it via RAG, and return the response."""
+    db_context = _resolve_db_context(
+        msg.db_id,
+        x_admin_token,
+        chat_db_id=_chat_db_id(chat_id),
+    )
     history = state_manager.get_messages(chat_id)
 
     user_message = {
@@ -53,7 +70,10 @@ async def send_message(chat_id: str, msg: SendMessage) -> dict[str, Any]:
     state_manager.add_message(chat_id, user_message)
 
     try:
-        pipeline = QueryPipeline(preferred_provider=_resolve_provider(msg.provider))
+        pipeline = QueryPipeline(
+            preferred_provider=_resolve_provider(msg.provider),
+            db_context=db_context,
+        )
         result = await pipeline.query(msg.message, history=history, chat_id=chat_id)
 
         assistant_message = {
@@ -85,8 +105,17 @@ async def send_message(chat_id: str, msg: SendMessage) -> dict[str, Any]:
 
 
 @router.post("/chats/{chat_id}/messages/stream")
-async def send_message_stream(chat_id: str, msg: SendMessage):
+async def send_message_stream(
+    chat_id: str,
+    msg: SendMessage,
+    x_admin_token: str | None = Header(default=None, alias="X-Admin-Token"),
+):
     """Send a message to a chat and stream the RAG response via SSE."""
+    db_context = _resolve_db_context(
+        msg.db_id,
+        x_admin_token,
+        chat_db_id=_chat_db_id(chat_id),
+    )
     history = state_manager.get_messages(chat_id)
 
     user_message = {
@@ -98,7 +127,10 @@ async def send_message_stream(chat_id: str, msg: SendMessage):
     }
     state_manager.add_message(chat_id, user_message)
 
-    pipeline = QueryPipeline(preferred_provider=_resolve_provider(msg.provider))
+    pipeline = QueryPipeline(
+        preferred_provider=_resolve_provider(msg.provider),
+        db_context=db_context,
+    )
 
     async def event_generator():
         try:
