@@ -358,14 +358,19 @@ class SQLRetriever:
     async def _get_schema(self, query: str) -> str:
         """Fetch the full DB schema (cached, capped) for the SQL-generation prompt."""
         full_schema = await self._fetch_full_schema()
-        if len(full_schema) > self._MAX_SCHEMA_CHARS:
-            logger.warning(
-                "Schema text (%d chars) exceeds cap - truncating to %d chars "
-                "for the SQL-generation prompt.",
-                len(full_schema), self._MAX_SCHEMA_CHARS,
-            )
-            return full_schema[: self._MAX_SCHEMA_CHARS] + "\n-- (schema truncated)"
-        return full_schema
+        if len(full_schema) <= self._MAX_SCHEMA_CHARS:
+            return full_schema
+
+        from src.sql.table_select import select_relevant_tables
+
+        return await select_relevant_tables(
+            full_schema,
+            query,
+            max_chars=self._MAX_SCHEMA_CHARS,
+            vector_store=self._vector_store,
+            embedding_service=self._embeddings,
+            document_id=self._context.qdrant_document_id,
+        )
 
     async def _generate_sql(
         self, query: str, schema: str, last_error: str | None = None
