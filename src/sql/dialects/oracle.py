@@ -5,20 +5,22 @@ from __future__ import annotations
 from src.sql.dialects.base import FormField, SQLDialectProfile
 
 ORACLE_ALLOWED_FUNCTIONS: frozenset[str] = frozenset({
+    # Logical / conditional AST nodes that inherit from exp.Func in SQLGlot
+    "and", "or", "not", "case", "if",
     # Aggregates
-    "count", "sum", "avg", "min", "max", "listagg", "median",
+    "count", "sum", "avg", "min", "max", "listagg", "group_concat", "median",
     # Math & numeric
-    "abs", "ceil", "floor", "round", "trunc", "mod", "power", "sqrt",
+    "abs", "ceil", "ceiling", "floor", "round", "trunc", "mod", "power", "pow", "sqrt",
     "sign", "greatest", "least",
     # Null / conditional
     "coalesce", "nvl", "nvl2", "nullif", "decode",
     # String
-    "lower", "upper", "trim", "ltrim", "rtrim", "length", "substr",
-    "instr", "replace", "concat", "initcap", "lpad", "rpad",
-    "to_char", "to_number", "to_date", "to_timestamp",
+    "lower", "upper", "trim", "ltrim", "rtrim", "length", "substr", "substring",
+    "instr", "str_position", "replace", "concat", "initcap", "lpad", "rpad",
+    "to_char", "to_number", "to_date", "to_timestamp", "time_to_str", "str_to_time", "str_to_date",
     # Date / time
-    "sysdate", "systimestamp", "current_date", "current_timestamp",
-    "add_months", "months_between", "extract", "last_day",
+    "sysdate", "systimestamp", "current_date", "current_timestamp", "date_trunc",
+    "add_months", "months_between", "extract", "last_day", "time_str_to_time", "ts_or_ds_to_date",
     # Type conversion
     "cast",
     # Window functions

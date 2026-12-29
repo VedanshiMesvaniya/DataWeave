@@ -386,7 +386,7 @@ class SQLRetriever:
 
     def _is_safe_read_query(self, sql: str) -> bool:
         """Parse the AST and confirm it's a single, side-effect-free read SELECT or UNION."""
-        return is_safe_read_query(sql, self._dialect.sqlglot_dialect)
+        return is_safe_read_query(sql, self._dialect.sqlglot_dialect, profile=self._dialect)
 
     def _format_rows_as_markdown(self, rows: list[dict[str, Any]], query: str) -> str:
         """Format dictionary rows into a markdown table, capped at 10 rows."""

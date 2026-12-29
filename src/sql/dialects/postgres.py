@@ -5,25 +5,27 @@ from __future__ import annotations
 from src.sql.dialects.base import FormField, SQLDialectProfile
 
 POSTGRES_ALLOWED_FUNCTIONS: frozenset[str] = frozenset({
+    # Logical / conditional AST nodes that inherit from exp.Func in SQLGlot
+    "and", "or", "not", "case", "if",
     # Aggregates
-    "count", "sum", "avg", "min", "max", "bool_and", "bool_or",
-    "string_agg", "array_agg", "percentile_cont", "percentile_disc",
+    "count", "sum", "avg", "min", "max", "bool_and", "bool_or", "logical_and", "logical_or",
+    "string_agg", "group_concat", "array_agg", "percentile_cont", "percentile_disc",
     # Math & numeric
     "abs", "ceil", "ceiling", "floor", "round", "trunc", "mod",
-    "power", "sqrt", "sign", "greatest", "least",
+    "power", "pow", "sqrt", "sign", "greatest", "least",
     # Null / conditional
     "coalesce", "nullif",
     # String
     "lower", "upper", "trim", "ltrim", "rtrim", "btrim", "length",
     "char_length", "character_length", "substring", "substr", "left",
-    "right", "replace", "concat", "concat_ws", "position", "strpos",
+    "right", "replace", "concat", "concat_ws", "position", "strpos", "str_position",
     "split_part", "initcap", "lpad", "rpad", "to_char", "to_number",
-    "to_date", "to_timestamp",
+    "to_date", "to_timestamp", "time_to_str", "str_to_time", "str_to_date",
     # Date / time
-    "now", "current_date", "current_timestamp", "date_trunc", "date_part",
-    "extract", "age", "make_date",
+    "now", "current_date", "current_timestamp", "date_trunc", "timestamp_trunc",
+    "date_part", "extract", "age", "make_date", "time_str_to_time", "ts_or_ds_to_date",
     # Type conversion
-    "cast",
+    "cast", "safe_cast",
     # Window functions
     "row_number", "rank", "dense_rank", "ntile", "lag", "lead",
     "first_value", "last_value", "nth_value", "percent_rank", "cume_dist",

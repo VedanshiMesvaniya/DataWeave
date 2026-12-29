@@ -5,22 +5,25 @@ from __future__ import annotations
 from src.sql.dialects.base import FormField, SQLDialectProfile
 
 MSSQL_ALLOWED_FUNCTIONS: frozenset[str] = frozenset({
+    # Logical / conditional AST nodes that inherit from exp.Func in SQLGlot
+    "and", "or", "not", "case", "if",
     # Aggregates
-    "count", "count_big", "sum", "avg", "min", "max", "string_agg",
+    "count", "count_big", "sum", "avg", "min", "max", "string_agg", "group_concat",
     # Math & numeric
-    "abs", "ceiling", "floor", "round", "sign", "power", "sqrt",
+    "abs", "ceiling", "ceil", "floor", "round", "sign", "power", "pow", "sqrt",
     # Null / conditional
     "coalesce", "isnull", "nullif", "iif",
     # String
-    "lower", "upper", "trim", "ltrim", "rtrim", "len", "datalength",
-    "substring", "left", "right", "replace", "concat", "concat_ws",
-    "charindex", "patindex", "format",
+    "lower", "upper", "trim", "ltrim", "rtrim", "len", "length", "datalength",
+    "substring", "substr", "left", "right", "replace", "concat", "concat_ws",
+    "charindex", "str_position", "patindex", "format", "time_to_str",
     # Date / time
     "getdate", "getutcdate", "sysdatetime", "current_timestamp",
-    "dateadd", "datediff", "datename", "datepart", "year", "month", "day",
-    "eomonth", "datefromparts",
+    "dateadd", "date_add", "datediff", "date_diff", "datename", "datepart",
+    "year", "month", "day", "eomonth", "last_day", "datefromparts", "date_from_parts",
+    "time_str_to_time", "ts_or_ds_to_date",
     # Type conversion
-    "cast", "convert", "try_cast", "try_convert",
+    "cast", "convert", "try_cast", "try_convert", "safe_cast",
     # Window functions
     "row_number", "rank", "dense_rank", "ntile", "lag", "lead",
     "first_value", "last_value", "percent_rank", "cume_dist",
