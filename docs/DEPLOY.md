@@ -29,8 +29,12 @@ The repo ships a `Dockerfile`, so any container host works. Below is Render
    | `OPENROUTER_VISION_MODEL` | OpenRouter vision model |
    | `QDRANT_URL` | Qdrant Cloud endpoint |
    | `QDRANT_API_KEY` | Qdrant Cloud key |
+   | `DB_SECRET_KEY` | Optional Fernet key encrypting saved DB passwords in `data/connections.json` |
+   | `DB_ADMIN_TOKEN` | Optional shared admin token enabling `/api/databases*` and non-default `db_id` queries (fail closed when blank) |
 
    `DEFAULT_PROVIDER` and `DB_ENGINE` are preset in the blueprint.
+
+   > **SQL Server requirement:** Connecting to SQL Server (`mssql+aioodbc`) requires **Microsoft ODBC Driver 18 for SQL Server** installed on the app host/container. TLS encryption (`Encrypt=yes`) is on by default and `trust_server_certificate` is off by default.
 
 4. Deploy. When it's live, open the Render URL — the chat UI loads and
    `/(api/health)` shows which providers are configured.

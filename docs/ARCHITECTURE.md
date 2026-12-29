@@ -93,8 +93,27 @@ Path-safety helpers for handling untrusted, caller-supplied path fragments:
 ### `src/core/confidence.py` (QA Gates)
 Scores OCR and table-extraction output against multiple heuristics (garbage-character ratio, dictionary-word ratio, cross-checking OCR text against engine confidence) before allowing it into the vector store. Low-confidence extractions are flagged rather than silently corrupting retrieval.
 
-### `src/sql/executor.py` & `src/sql/dialects/profiles.py` (Text-to-SQL)
-Read-only Text-to-SQL execution engine. `src/sql/executor.py` handles connection management and query execution for SQLite and MySQL. `src/sql/dialects/profiles.py` provides a `DIALECTS` registry — each entry is a simple dict with prompt wording, sqlglot dialect name, and schema introspection query. Adding a new database engine is a one-entry addition, not a new class hierarchy.
+### `src/sql/` (Multi-Dialect Text-to-SQL)
+Read-only Text-to-SQL architecture isolated by `db_id`:
+- **`context.py`**: Defines `DatabaseContext` (`db_id`, dialect profile, async `run()`, per-DB `knowledge_dir`, `DatabasePolicy`, and Qdrant `document_id`: `live_db_schema` for `default`, `live_db_schema:<db_id>` for saved DBs).
+- **`dialects/`**: One profile file per engine (`base.py`, `sqlite.py`, `mysql.py`, `postgres.py`, `mssql.py`, `oracle.py`). Profiles must explicitly declare `function_mode` (`"denylist"` or `"allowlist"`) and function rules. `postgres`, `mssql`, and `oracle` stay `enabled = False` until real-server tests pass.
+- **`safety/`**:
+  - `guard.py`: Single-statement AST safety blocking mutating/DDL/command/lock/`INTO` nodes anywhere, system schemas, and (in allowlist mode) unapproved functions, `exp.Dot` callables, cross-DB `Table.catalog`, `@` DB links, and `NEXTVAL`/`CURRVAL`.
+  - `rewrite.py`: AST row-limit clamping for `LIMIT` (including negative/non-literal) and `FETCH FIRST/NEXT`.
+  - `columns.py`: SQLGlot DDL AST parser for SQLite, compact table parser for other dialects, plus `ColumnRegistry.from_snapshot()`.
+- **`engine_factory.py` & `introspection.py`**: SQLAlchemy async engines (for saved DBs only; `default` stays on `executor.py`) using `URL.create()`, SQLite `async_creator` with `path.as_uri() + "?mode=ro"`, `exec_driver_sql` with `no_parameters=True`, `mappings().fetchmany(cap)`, per-`db_id` pool disposal, secret scrubbing, and Inspector schema snapshots.
+- **`registry.py` & `secrets.py`**: Locked `data/connections.json` store with `^[a-z0-9_-]{1,64}$` validation (`default` reserved), SQLite path containment in `data/databases/`, Fernet encryption (`DB_SECRET_KEY`), and `allow_value_sampling=False` default.
+- **`table_select.py`**: When schemas exceed 30,000 chars, ranks tables via Qdrant per-table vectors (keyword fallback), expands direct FK neighbors, packs whole tables only, and logs omitted tables.
+
+#### Adding a New SQL Engine
+1. Create `src/sql/dialects/<engine>.py` defining a `SQLDialectProfile` with `sqlalchemy_driver`, `sqlglot_dialect`, `default_port`, `form_fields`, `date_functions`, `system_schemas`, `function_mode="allowlist"`, explicit `allowed_functions`, `readonly_setup`, and `enabled=False`.
+2. Register the profile in `src/sql/dialects/profiles.py`.
+3. Add optional driver extra in `pyproject.toml`.
+4. Add attack + normal query cases to `tests/sql/test_strict_guard.py`.
+5. Add opt-in live tests (`tests/sql/test_live_<engine>.py`) and CI service config in `.github/workflows/tests.yml`.
+6. Flip `enabled=True` only after all live-server tests pass.
+
+Non-SQL stores (MongoDB, Redis) remain intentionally unsupported.
 
 ### `src/core/query_cache.py` (Per-Chat Retrieval Cache)
 A thread-safe, in-memory `RetrievalCache` (process-local singleton via `get_shared_retrieval_cache()`, mirroring `get_shared_rate_limiter()`) that caches the *retrieval* half of a query — vector chunks and SQL results — keyed by `(chat_id, normalized question)`. It does **not** cache the generated answer.

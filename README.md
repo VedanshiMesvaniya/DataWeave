@@ -198,6 +198,13 @@ DB_NAME=your-database-name
 DB_READONLY_USER=readonly_user
 DB_READONLY_PASSWORD=your-readonly-password
 ```
+
+**Optional — multi-dialect saved database connections (`/databases` UI & `/api/databases`):**
+- Set `DB_SECRET_KEY` (Fernet key) to encrypt saved passwords in `data/connections.json`.
+- Set `DB_ADMIN_TOKEN` to unlock `/api/databases*` and non-default `db_id` queries (routes fail closed when blank).
+- Currently enabled saved engines: **SQLite** (contained in `data/databases/`) and **MySQL**. **PostgreSQL**, **SQL Server** (requires ODBC Driver 18), and **Oracle** profiles and strict AST allow-lists are prepared with `enabled = False` until verified against live servers. Non-SQL stores (MongoDB, Redis) are out of scope.
+- New saved databases default to **value sampling off** so sampled column values are not sent to AI providers unless you opt in.
+- See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the **Adding a New SQL Engine** guide (covering Snowflake, BigQuery, Redshift, DuckDB, etc.).
 Leave `DB_ENGINE=sqlite` (the default) if you don't need this — it will use `data/live_data.db` automatically. If you do use MySQL, create the read-only user with `GRANT SELECT ON your_db.* TO 'readonly_user'@'%';` — this is what actually enforces read-only access at the database level, not just the query validation in code.
 
 ### Step 4 — Build the frontend
