@@ -5,6 +5,12 @@ on:
     branches: ["**"]
   pull_request:
     branches: ["**"]
+  workflow_dispatch:
+    inputs:
+      run_live_dialects:
+        description: "Run opt-in live PostgreSQL/MSSQL/Oracle smoke jobs"
+        type: boolean
+        default: false
 
 jobs:
   pytest:
@@ -23,3 +29,90 @@ jobs:
 
       - name: Run unit and integration tests
         run: pytest -q -m "not live"
+
+  live-postgres:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_live_dialects
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test_admin_password
+          POSTGRES_DB: dataweave_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev,postgres]"
+      - name: Run PostgreSQL live tests
+        env:
+          POSTGRES_TEST_HOST: 127.0.0.1
+          POSTGRES_TEST_PORT: "5432"
+          POSTGRES_TEST_DB: dataweave_test
+          POSTGRES_TEST_USER: postgres
+          POSTGRES_TEST_PASSWORD: test_admin_password
+        run: pytest tests/sql/test_live_postgres.py -q -m "not live"
+
+  live-mssql:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_live_dialects
+    runs-on: ubuntu-latest
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "Test_Admin_Password_1!"
+        ports:
+          - 1433:1433
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ODBC Driver 18
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unixodbc-dev
+      - run: pip install -e ".[dev,mssql]"
+      - name: Run SQL Server live tests
+        env:
+          MSSQL_TEST_HOST: 127.0.0.1
+          MSSQL_TEST_PORT: "1433"
+          MSSQL_TEST_DB: master
+          MSSQL_TEST_USER: sa
+          MSSQL_TEST_PASSWORD: "Test_Admin_Password_1!"
+          MSSQL_TEST_TRUST_CERT: "true"
+        run: pytest tests/sql/test_live_mssql.py -q -m "not live"
+
+  live-oracle:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_live_dialects
+    runs-on: ubuntu-latest
+    services:
+      oracle:
+        image: gvenzl/oracle-free:23-slim
+        env:
+          ORACLE_PASSWORD: test_admin_password
+        ports:
+          - 1521:1521
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev,oracle]"
+      - name: Run Oracle live tests
+        env:
+          ORACLE_TEST_HOST: 127.0.0.1
+          ORACLE_TEST_PORT: "1521"
+          ORACLE_TEST_SERVICE: FREEPDB1
+          ORACLE_TEST_USER: system
+          ORACLE_TEST_PASSWORD: test_admin_password
+        run: pytest tests/sql/test_live_oracle.py -q -m "not live"
