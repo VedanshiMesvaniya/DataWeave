@@ -50,6 +50,12 @@ class Settings(BaseSettings):
     db_name: str = ""
     db_readonly_user: str = ""
     db_readonly_password: str = ""
+    # Fernet key encrypting passwords stored in data/connections.json.
+    # Leave blank to disable saving external database connections.
+    db_secret_key: str = ""
+    # Shared admin token required for /api/databases* and non-default db_id queries.
+    # Leave blank to keep database management routes closed (fail closed).
+    db_admin_token: str = ""
 
     # --- Runtime paths ---
     upload_dir: Path = Field(default_factory=lambda: DATA_DIR / "uploads")

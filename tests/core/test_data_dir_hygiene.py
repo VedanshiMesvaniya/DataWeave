@@ -38,6 +38,10 @@ EXPECTED_TOP_LEVEL_ENTRIES = {
     "ingested_files.json",
     # SQL retrieval backing store (scripts/setup_db.py, scripts/load_mysql_dump.py)
     "live_data.db",
+    # Saved multi-dialect connections & per-DB folders (src/sql/registry.py)
+    "connections.json",
+    "connections.json.lock",
+    "databases",
     # Runtime directories (src/core/config.py)
     "uploads",
     "processed",
