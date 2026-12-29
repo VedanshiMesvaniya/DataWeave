@@ -49,6 +49,20 @@ class ColumnRegistry:
         self._tables_original: dict[str, list[str]] = {}  # for display
         self._parse_schema(schema_text)
 
+    @classmethod
+    def from_snapshot(cls, snapshot, dialect: str) -> "ColumnRegistry":
+        """Build a ColumnRegistry directly from a SQLAlchemy SchemaSnapshot."""
+        instance = cls.__new__(cls)
+        instance._dialect = dialect
+        instance._tables = {}
+        instance._tables_original = {}
+        for table in snapshot.tables:
+            cols = [c.name for c in table.columns if c.name]
+            if table.name and cols:
+                instance._tables[table.name.lower()] = {c.lower() for c in cols}
+                instance._tables_original[table.name.lower()] = cols
+        return instance
+
     # ------------------------------------------------------------------
     # Schema parsing
     # ------------------------------------------------------------------

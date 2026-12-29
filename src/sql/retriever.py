@@ -17,6 +17,7 @@ from src.core.provider_client import ProviderRouter
 from src.models.schemas import Chunk, ChunkType, DocumentType, RetrievedChunk
 from src.sql.context import DEFAULT_DB_ID, DatabaseContext, build_default_context
 from src.sql.dialects import get_dialect_profile
+from src.sql.engine_factory import is_non_retryable_db_error, scrub_secrets
 from src.sql.executor import run_readonly_query
 from src.sql.generation import (
     _ABSTAIN_RE,
@@ -289,13 +290,18 @@ class SQLRetriever:
                 self.last_query_status = "failed"
                 return []
             except Exception as e:
-                logger.error(f"SQL Execution failed on attempt {attempt + 1}: {e}")
+                safe_err = scrub_secrets(str(e))
+                logger.error("SQL Execution failed on attempt %d: %s", attempt + 1, safe_err)
                 _log_pipeline_event(
                     "execution_error_caught",
-                    {"sql": sql, "error": str(e), "attempt": attempt + 1},
+                    {"sql": sql, "error": safe_err, "attempt": attempt + 1},
                     query=query,
                 )
-                last_error = str(e)
+                if is_non_retryable_db_error(e):
+                    self.last_infra_error = safe_err
+                    self.last_query_status = "failed"
+                    return []
+                last_error = safe_err
 
         logger.warning("SQL generation failed after retry loop. Returning empty results.")
         self.last_query_status = "failed"
@@ -343,7 +349,10 @@ class SQLRetriever:
 
             return full_schema
         except Exception as e:
-            logger.error("Failed to fetch full schema for db=%s: %s", self._context.db_id, e)
+            safe_err = scrub_secrets(str(e))
+            logger.error("Failed to fetch full schema for db=%s: %s", self._context.db_id, safe_err)
+            if self._context.db_id != DEFAULT_DB_ID:
+                self.last_infra_error = safe_err
             return ""
 
     async def _get_schema(self, query: str) -> str:

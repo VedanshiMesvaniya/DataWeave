@@ -44,8 +44,10 @@ dependencies = [
     "qdrant-client>=1.20",
 
     # Stage 12b: Text-to-SQL retrieval
-    "sqlglot>=30,<31",   # SQL parsing / safety validation
-    "aiosqlite>=0.20.0", # async SQLite for the live-data DB
+    "sqlglot>=30,<31",        # SQL parsing / safety validation
+    "aiosqlite>=0.20.0",      # async SQLite for the live-data DB
+    "sqlalchemy[asyncio]>=2.0", # async SQLAlchemy engines for saved DB connections
+    "cryptography>=42.0",     # Fernet encryption for saved DB passwords
 
     # API server
     "fastapi>=0.111",
@@ -71,6 +73,15 @@ dev = [
 ]
 mysql = [
     "aiomysql>=0.2",
+]
+postgres = [
+    "asyncpg>=0.29",
+]
+mssql = [
+    "aioodbc>=0.5",
+]
+oracle = [
+    "oracledb>=2.0",
 ]
 
 [project.scripts]
