@@ -6,7 +6,7 @@ import logging
 import re
 from typing import Any, Awaitable, Callable
 
-from src.sql.dialects import SQLDialectProfile
+from src.sql.dialects import SQLDialectProfile, get_dialect_profile, quote_sql_identifier
 from src.sql.executor import run_readonly_query
 from src.sql.safety.columns import ColumnRegistry
 
@@ -50,10 +50,12 @@ def _is_entity_column(column_name: str) -> bool:
 
 
 def _quote_identifier(dialect_key: str, identifier: str) -> str:
-    """Quote a table/column name for the target engine."""
-    if dialect_key == "mysql":
-        return "`" + identifier.replace("`", "``") + "`"
-    return '"' + identifier.replace('"', '""') + '"'
+    """Quote a table/column name for the target engine using SQLGlot."""
+    try:
+        sqlglot_dialect = get_dialect_profile(dialect_key).sqlglot_dialect
+    except ValueError:
+        sqlglot_dialect = dialect_key
+    return quote_sql_identifier(identifier, sqlglot_dialect)
 
 
 class EntityValueResolver:

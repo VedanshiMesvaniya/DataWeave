@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from src.sql.dialects import DIALECTS, SQLDialectProfile, get_dialect_profile
+from src.sql.dialects import DIALECTS, SQLDialectProfile, get_dialect_profile, get_enabled_profiles
 from src.sql.retriever import SQLRetriever, format_schema_rows
 
 
@@ -98,7 +98,43 @@ class TestDialectProfiles:
 
     def test_unknown_engine_raises(self) -> None:
         with pytest.raises(ValueError, match="Unsupported db_engine"):
-            get_dialect_profile("oracle")
+            get_dialect_profile("mongodb")
+
+    def test_new_engines_disabled_until_live_tests_pass(self) -> None:
+        enabled_keys = {p.key for p in get_enabled_profiles()}
+        assert "sqlite" in enabled_keys
+        assert "mysql" in enabled_keys
+        for disabled_key in ("postgres", "mssql", "oracle"):
+            assert get_dialect_profile(disabled_key).enabled is False
+            assert disabled_key not in enabled_keys
+
+    def test_profile_without_function_rules_is_refused(self) -> None:
+        with pytest.raises(ValueError, match="function_mode"):
+            SQLDialectProfile(
+                key="bad",
+                name="Bad",
+                sqlglot_dialect="sqlite",
+                schema_query="",
+                date_functions="",
+                fk_query="",
+            )
+        with pytest.raises(ValueError, match="allowed_functions"):
+            SQLDialectProfile(
+                key="bad",
+                name="Bad",
+                sqlglot_dialect="postgres",
+                schema_query="",
+                date_functions="",
+                fk_query="",
+                function_mode="allowlist",
+            )
+
+    def test_quote_identifier_uses_sqlglot(self) -> None:
+        assert get_dialect_profile("mysql").quote_identifier("a`b") == "`a``b`"
+        assert get_dialect_profile("sqlite").quote_identifier('a"b') == '"a""b"'
+        assert get_dialect_profile("postgres").quote_identifier("order") == '"order"'
+        assert get_dialect_profile("mssql").quote_identifier("order") == "[order]"
+        assert get_dialect_profile("oracle").quote_identifier("order") == '"order"'
 
     def test_every_profile_key_matches_its_registry_key(self) -> None:
         # Guards against copy-paste drift if a new dialect is added later.
@@ -145,7 +181,14 @@ class TestFormatSchemaRows:
 
     def test_unsupported_dialect_key_raises(self) -> None:
         bogus = SQLDialectProfile(
-            key="oracle", name="Oracle", sqlglot_dialect="oracle", schema_query="", date_functions="", fk_query="",
+            key="oracle",
+            name="Oracle",
+            sqlglot_dialect="oracle",
+            schema_query="",
+            date_functions="",
+            fk_query="",
+            function_mode="allowlist",
+            allowed_functions=frozenset({"count"}),
         )
         with pytest.raises(ValueError, match="Unsupported dialect key"):
             format_schema_rows(bogus, [])
