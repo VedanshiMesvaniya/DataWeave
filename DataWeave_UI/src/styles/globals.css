@@ -4171,3 +4171,66 @@ html, body, #root {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.db-token-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.db-form {
+  display: grid;
+  gap: 14px;
+}
+
+.db-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.db-checkbox {
+  width: 18px !important;
+  min-height: 18px !important;
+  height: 18px;
+}
+
+.db-error {
+  margin: 0;
+  color: #dc2626;
+  font-size: 0.86rem;
+}
+
+.db-ok {
+  margin: 0;
+  color: #15803d;
+  font-size: 0.86rem;
+}
+
+.composer__footer-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.db-picker {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  outline: none;
+  cursor: pointer;
+}
+
+.db-picker:focus {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+

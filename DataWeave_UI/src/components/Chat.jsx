@@ -19,6 +19,9 @@ export default function Chat() {
   const stopGeneration = useAppStore((state) => state.stopGeneration)
   const activeRequest = useAppStore((state) => state.activeRequest)
   const chats = useAppStore((state) => state.chats)
+  const databases = useAppStore((state) => state.databases)
+  const selectedDbId = useAppStore((state) => state.selectedDbId)
+  const setSelectedDbId = useAppStore((state) => state.setSelectedDbId)
   const loading = useAppStore((state) => state.loading)
   const [value, setValue] = useState('')
   const [quotedReply, setQuotedReply] = useState('')
@@ -266,7 +269,25 @@ export default function Chat() {
           }}
           loading={isGenerating}
           disabled={isGenerating}
-          footer={<ProviderStatus />}
+          footer={
+            <div className="composer__footer-pills">
+              <ProviderStatus />
+              {databases.length > 1 ? (
+                <select
+                  className="db-picker"
+                  aria-label="Select database"
+                  value={selectedDbId || activeChat?.db_id || 'default'}
+                  onChange={(e) => setSelectedDbId(e.target.value)}
+                >
+                  {databases.map((db) => (
+                    <option key={db.db_id} value={db.db_id}>
+                      {db.name}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+            </div>
+          }
           micStatus={micStatus}
           onMicClick={toggleRecording}
           onMicCancel={cancelRecording}

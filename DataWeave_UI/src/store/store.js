@@ -7,6 +7,7 @@ import {
   setMessageFeedbackApi,
   submitFeedbackComment,
   getChats,
+  getDatabases,
   getDocuments,
   getMessages,
   getOverview,
@@ -134,9 +135,11 @@ async function streamAssistantResponse(set, get, chatId, requestId, prompt) {
     return !request || request.id !== requestId
   }
 
-  // Soft-pin provider for this request — the backend falls back to the rest of
-  // each task's chain when the pinned provider is exhausted or down.
+  // Soft-pin provider and target database for this request.
   const provider = get().settings?.provider
+  const activeChat = get().chats.find((c) => c.id === chatId)
+  const dbId = get().selectedDbId || activeChat?.db_id || 'default'
+  const adminToken = get().adminToken || ''
 
   try {
     await sendMessageStream(
@@ -198,6 +201,8 @@ async function streamAssistantResponse(set, get, chatId, requestId, prompt) {
       },
       controller.signal,
       provider,
+      dbId,
+      adminToken,
     )
 
     if (isStale()) return
@@ -238,7 +243,7 @@ async function streamAssistantResponse(set, get, chatId, requestId, prompt) {
     console.warn('Streaming request failed, falling back to a non-streaming request:', error)
 
     try {
-      const assistantMessage = await sendMessage(chatId, prompt, provider)
+      const assistantMessage = await sendMessage(chatId, prompt, provider, dbId, adminToken)
       if (isStale()) return
       set((state) => {
         const request = state.activeRequest
@@ -297,6 +302,14 @@ async function streamAssistantResponse(set, get, chatId, requestId, prompt) {
   }
 }
 
+function readStoredSession(key, fallback = '') {
+  try {
+    return sessionStorage.getItem(key) || fallback
+  } catch {
+    return fallback
+  }
+}
+
 export const useAppStore = create((set, get) => ({
   chats: [],
   activeChatId: null,
@@ -306,12 +319,45 @@ export const useAppStore = create((set, get) => ({
   settings: null,
   providers: [],
   providerUsage: [],
+  adminToken: readStoredSession('dataweave-admin-token', ''),
+  databases: [],
+  selectedDbId: 'default',
   loading: false,
   sidebarOpen: false,
   sidebarCollapsed: readStoredBoolean('dataweave-sidebar-collapsed', false),
   selectedDocId: null,
   activeRequest: null,
   creatingChat: false,
+
+  setAdminToken: (token) => {
+    const clean = (token || '').trim()
+    try {
+      if (clean) sessionStorage.setItem('dataweave-admin-token', clean)
+      else sessionStorage.removeItem('dataweave-admin-token')
+    } catch {
+      // Ignore storage issues.
+    }
+    set({ adminToken: clean })
+  },
+
+  setSelectedDbId: (dbId) => set({ selectedDbId: dbId || 'default' }),
+
+  refreshDatabases: async (tokenOverride) => {
+    const token = tokenOverride !== undefined ? tokenOverride : get().adminToken
+    if (!token) {
+      set({ databases: [] })
+      return []
+    }
+    try {
+      const data = await getDatabases(token)
+      const list = normalizeList(data?.databases, [])
+      set({ databases: list })
+      return list
+    } catch {
+      set({ databases: [] })
+      return []
+    }
+  },
 
   initApp: async () => {
     // If a run is already in flight, piggyback on it instead of starting a
@@ -477,7 +523,12 @@ export const useAppStore = create((set, get) => ({
   },
 
   selectChat: async (chatId) => {
-    set({ activeChatId: chatId, sidebarOpen: false })
+    const targetChat = get().chats.find((c) => c.id === chatId)
+    set({
+      activeChatId: chatId,
+      selectedDbId: targetChat?.db_id || 'default',
+      sidebarOpen: false,
+    })
     const { messagesByChatId } = get()
     if (messagesByChatId[chatId]) return
     const messages = await getMessages(chatId)
@@ -502,7 +553,9 @@ export const useAppStore = create((set, get) => ({
     if (get().creatingChat) return
     set({ creatingChat: true })
     try {
-      const chat = await createChat('New Chat')
+      const dbId = get().selectedDbId || 'default'
+      const adminToken = get().adminToken || ''
+      const chat = await createChat('New Chat', dbId, adminToken)
       set((state) => ({
         chats: [{ ...chat, title: 'New Chat', isUntitled: true }, ...normalizeList(state.chats, [])],
         activeChatId: chat.id,

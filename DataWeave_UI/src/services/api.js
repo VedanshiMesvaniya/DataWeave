@@ -15,18 +15,29 @@ export async function getMessages(chatId) {
   return response.data
 }
 
-export async function sendMessage(chatId, message, provider) {
-  const response = await http.post(`/chats/${chatId}/messages`, { message, provider })
+function adminHeaders(adminToken) {
+  return adminToken ? { 'X-Admin-Token': adminToken } : {}
+}
+
+export async function sendMessage(chatId, message, provider, dbId, adminToken) {
+  const payload = { message, provider }
+  if (dbId && dbId !== 'default') payload.db_id = dbId
+  const response = await http.post(`/chats/${chatId}/messages`, payload, {
+    headers: adminHeaders(dbId && dbId !== 'default' ? adminToken : ''),
+  })
   return response.data
 }
 
-export async function sendMessageStream(chatId, message, onChunk, signal, provider) {
+export async function sendMessageStream(chatId, message, onChunk, signal, provider, dbId, adminToken) {
+  const payload = { message, provider }
+  if (dbId && dbId !== 'default') payload.db_id = dbId
   const response = await fetch(`${http.defaults.baseURL}/chats/${chatId}/messages/stream`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      ...adminHeaders(dbId && dbId !== 'default' ? adminToken : ''),
     },
-    body: JSON.stringify({ message, provider }),
+    body: JSON.stringify(payload),
     signal,
   })
 
@@ -72,8 +83,12 @@ export async function sendMessageStream(chatId, message, onChunk, signal, provid
   }
 }
 
-export async function createChat(title = 'New Chat') {
-  const response = await http.post('/chats', { title })
+export async function createChat(title = 'New Chat', dbId, adminToken) {
+  const payload = { title }
+  if (dbId && dbId !== 'default') payload.db_id = dbId
+  const response = await http.post('/chats', payload, {
+    headers: adminHeaders(dbId && dbId !== 'default' ? adminToken : ''),
+  })
   return response.data
 }
 
@@ -260,6 +275,37 @@ export async function getProviderUsage() {
 // Returns { scanned, ingested, skipped, failed, message, ... }.
 export async function scanIngestFolder() {
   const response = await http.post('/ingest/folder')
+  return response.data
+}
+
+// Multi-dialect saved database management (/api/databases, requires X-Admin-Token)
+export async function getDatabaseEngines(adminToken) {
+  const response = await http.get('/databases/engines', { headers: adminHeaders(adminToken) })
+  return response.data
+}
+
+export async function getDatabases(adminToken) {
+  const response = await http.get('/databases', { headers: adminHeaders(adminToken) })
+  return response.data
+}
+
+export async function testDatabase(payload, adminToken) {
+  const response = await http.post('/databases/test', payload, { headers: adminHeaders(adminToken) })
+  return response.data
+}
+
+export async function createDatabase(payload, adminToken) {
+  const response = await http.post('/databases', payload, { headers: adminHeaders(adminToken) })
+  return response.data
+}
+
+export async function deleteDatabase(dbId, adminToken) {
+  const response = await http.delete(`/databases/${dbId}`, { headers: adminHeaders(adminToken) })
+  return response.data
+}
+
+export async function syncDatabaseSchema(dbId, adminToken) {
+  const response = await http.post(`/databases/${dbId}/sync-schema`, {}, { headers: adminHeaders(adminToken) })
   return response.data
 }
 

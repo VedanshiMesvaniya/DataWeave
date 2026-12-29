@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import dayjs from 'dayjs'
-import { FileText, MoreVertical, PlusCircle, RotateCcw, Trash2, Upload } from 'lucide-react'
+import { Database, FileText, MoreVertical, PlusCircle, RotateCcw, Trash2, Upload } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import DocumentDetailModal from './DocumentDetailModal.jsx'
@@ -239,6 +239,10 @@ export default function LeftPanel() {
           <button type="button" className="tool-button" disabled={isUploading} onClick={handleUploadClick}>
             <Upload size={16} />
             <span>{isUploading ? 'Uploading…' : 'Document Upload'}</span>
+          </button>
+          <button type="button" className="tool-button" onClick={() => navigate('/databases')}>
+            <Database size={16} />
+            <span>Databases</span>
           </button>
         </div>
       </section>
